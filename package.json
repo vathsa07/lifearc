@@ -1,0 +1,1 @@
+{"name":"lifearc","version":"0.1.0","private":true,"type":"module","description":"LifeArc: original local prototype of a positive real-life RPG","scripts":{"test":"node --test","start":"python3 -m http.server 8080"}}
