@@ -1,35 +1,38 @@
-# LifeArc — v0.1
+# LifeArc — v0.2 development pilot
 
-An original, India-first real-life RPG for positive, voluntary growth. Local prototype, not a public production service.
+An original India-first real-life RPG for safe, voluntary growth: earn character progression by doing positive real-world activities, and celebrate with trusted friends.
 
-## Start
+## Run locally
 
-Requires Python 3 for the static web server; Node.js 20+ for unit tests.
+Requires Node.js 24+ (includes SQLite). No npm dependencies, paid API keys, cloud database or external services are needed.
 
 ```sh
 npm test
 npm start
 ```
 
-Open http://localhost:8080. No API keys, paid services or npm dependencies needed. Use a local HTTP server rather than opening index.html as a file because the app uses ES modules. On a deployed HTTPS origin, supported browsers may offer installation and offline caching through the manifest and service worker.
+Open http://localhost:8080. Use separate browser profiles to sign up two **test accounts**, create an invite-only guild with one account, join with the other and try the shared progress feed. SQLite persists accounts, progress and guilds on the server. Keep test data non-sensitive.
 
-## This prototype
-- Local adult onboarding and player charter.
-- Three approachable daily quests with swap, optional self-attestation/timer, safe recovery activities.
-- Daily capped XP, independent qualifying days and ten milestone forms: 0, 3, 7, 14, 21, 30, 45, 60, 75, 90.
-- Optional curated hidden quests (up to two per week) and earned props.
-- Original CSS character presets, form styling and progress.
-- Quarterly theme, seasonal qualification and cosmetic concept preview.
-- Guild draft, personal journal, preferences, export and deletion.
-- Optional evidence file preview is temporary. No raw image is persisted or uploaded.
+For a static, browser-local demo: `npm run start:static`. The demo does not connect to other players. See [DEPLOYMENT.md](DEPLOYMENT.md) for local, container and future hosting setup.
 
-## Important gaps
-No authentication, backend, AI selfie processing, actual multiplayer, photo verification, payment, automated notifications or partner integration. Local storage can be modified or cleared; never use it for actual competitive scoring. Previous season archive challenges are planned, not implemented. Future production releases need security, privacy, moderation, legal and accessibility review.
+## Implemented
 
-Five unit tests cover progression, duplicate rewards, quarterly rewards, limited hidden quests and unselected quest rejection. Browser end-to-end test script is available as a manual follow-up checklist below; the runtime used to create this build did not have a functioning Chromium executable, so interactive browser validation is pending.
+- Adult acknowledgement and voluntary player charter; create an account, sign in/out, reset progress, delete account with password confirmation.
+- Persistent SQLite database; salted scrypt password hashes and expiring hashed session tokens, server-side rate limits, input bounds and same-origin safeguards.
+- Three approachable suggested quests, skip/rest alternatives, optional timer and self-attestation; server calculates XP and qualifying days in India time.
+- Ten free earned forms, curated hidden quests, props and quarterly milestones.
+- Three original stylised presets; character generation and new cosmetic art are still concepts.
+- Private guilds (up to eight members), invite codes, shared text-only progress posts and author-only deletion. No public feed.
+- Local proof image preview: never stored, uploaded or independently verified. No sensitive raw images are collected.
+- In-app reminder preferences and export of personal progress.
+- Mobile-first responsive interface, plus static offline demo (API data is never service-worker cached).
 
-### Browser acceptance checklist
-At mobile and desktop widths: onboard, accept a quest, start and pause a timer, complete it, refresh, confirm XP is preserved and the quest cannot be repeated, swap a quest without penalty, reveal a side quest, finish it and see its reward in Hero, create a local guild draft, add/remove a journal entry, visit seasonal preview, change preferences and delete local data. Check keyboard navigation, screen-reader labelling, text wrapping and the offline experience.
+## Quality and limitations
 
-## Architecture
-See ARCHITECTURE.md for researched reference products and proposed backend boundaries. All names, character art, UI and code in this project are original; no third-party game assets are used.
+The included Node test suite tests local game logic, guild membership and live HTTP/SQLite interactions. Browser visual and end-to-end flows still need manual testing on iOS/Android. Docker configuration is provided but container execution has not been verified here. This is not a production security audit; the single-process rate limiter, absence of email verification/recovery, registration access controls, human moderation/reporting, backups and legal/privacy review must be addressed before real-user publication.
+
+No actual selfie-to-character AI, production proof verification, paid cosmetics, background notifications, Strava/Playo/Cult.fit integration, or public discovery. Do not collect personal photographs or financial information or expand beyond a controlled adult test cohort.
+
+## Design
+
+[ARCHITECTURE.md](ARCHITECTURE.md) documents original design, publicly documented lessons from the reference apps and migration considerations. The previous v0.1 commit remains a rollback baseline.
