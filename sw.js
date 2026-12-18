@@ -1,5 +1,5 @@
-const cacheName='lifearc-v0.3.0';
-const files=['./','./index.html','./styles.css','./app.js','./engine.js','./manifest.webmanifest','./icon.png','./icon-512.png'];
+const cacheName='lifearc-v0.4-map-dev';
+const files=['./','./index.html','./styles.css','./world-map.css','./world-map.js','./app.js','./engine.js','./manifest.webmanifest','./icon.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('lifearc-')&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

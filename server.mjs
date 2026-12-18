@@ -10,7 +10,7 @@ import {parseProof,ProofError} from './server-proof.mjs';
 const ROOT = fileURLToPath(new URL('./',import.meta.url));
 const CONTENT = {
   '/':'index.html','/index.html':'index.html','/app.js':'app.js','/engine.js':'engine.js',
-  '/styles.css':'styles.css','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest',
+  '/styles.css':'styles.css','/world-map.css':'world-map.css','/world-map.js':'world-map.js','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest',
   '/icon.png':'icon.png','/icon-512.png':'icon-512.png',
 };
 const MIME = {
@@ -41,9 +41,9 @@ function securityHeaders(res) {
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Referrer-Policy','no-referrer');
-  res.setHeader('Permissions-Policy','geolocation=(), microphone=(), camera=()');
+  res.setHeader('Permissions-Policy','geolocation=(self), microphone=(), camera=()');
   // The UI uses CSS style attributes and object URLs for the private evidence preview.
-  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-src https://www.openstreetmap.org; frame-ancestors 'none'");
 }
 function json(res,status,payload) {
   if(res.writableEnded) return;
