@@ -1,6 +1,6 @@
-# LifeArc v0.2 developer pilot
+# LifeArc v0.3 developer pilot
 
-This version is a **closed development pilot**, not a production-ready public service. Do not collect real selfies, upload private proof, charge users, or enroll minors. Only use test accounts and non-sensitive sample data. We have not configured an internet host.
+This version is a **closed development pilot**, not a production-ready public service. Do not collect real selfies, upload sensitive proof, charge users, or enroll minors. Use non-sensitive sample images for the proof gate. Only use test accounts and non-sensitive sample data. We have not configured an internet host.
 
 ## Low-cost local development (Node 24+)
 
@@ -41,4 +41,8 @@ The previous v0.1 commit is the working local prototype baseline. Stop the app b
 
 ## Not included
 
-Paid hosting, domain, actual AI selfie generation, cloud proof processing, authorised external app integrations, payment collection, push notifications, public discovery, native mobile app or production moderation.
+Paid hosting, domain, actual AI selfie generation, AI proof review, authorised external app integrations, payment collection, push notifications, public discovery, native mobile app or production moderation.
+
+## Evidence handling in this pilot
+
+Server-mode proof files are accepted only as bounded JPEGs, kept in the private database and removed by the app's 30-day retention cleanup or player reset/deletion. Restrict DB and backup access, including WAL/backups; enforce backup expiry, secure deletion practices and operational controls before involving real users. Image format checks and exact duplicate checks are not semantic verification. No proof image is made public or shared to guilds. The static owner-only preview discards the image and keeps only a local receipt.

@@ -1,6 +1,6 @@
 # Architecture decision record: LifeArc
 
-**Status:** v0.2 local server pilot, deployment and scale decisions proposed. Research dated 19 Dec 2026.
+**Status:** v0.3 proof-required local server pilot, deployment and scale decisions proposed. Research dated 19 Dec 2026.
 
 ## Studying successful products without copying them
 
@@ -51,3 +51,10 @@ Server-controlled quests only; no coercion, harmful tasks or dangerous competiti
 - GET /api/guild; POST /api/guild/create, /join, /leave, /post, /deletepost. Authenticated membership and author checks.
 - SQLite schema: users and progress JSON, sessions, guilds, memberships and text feed. JSON state is a pragmatic single-process pilot, not a distributed relational ledger; migrate to transactional idempotent event rows/unique constraints before load scaling.
 - All API responses no-store, static asset allowlist, limited request size and rate limits. Session/auth controls are not a substitute for independent security review.
+
+## Proof-required gate (v0.3)
+
+A new completion requires image evidence, never only a checkbox or timer. The browser decodes and re-encodes a bounded JPEG and shows a preview. The server independently checks the encoded bytes, structure and limits; tracks an identifier and SHA-256 digest; rejects exact repeated images per player; and atomically creates the evidence record and accepted quest completion. The record's status is submitted-unverified, not proof of real-world activity. Original evidence bytes are not exposed to the guild feed or API responses. Retain evidence privately for up to 30 days with deletion on reset/account deletion. The local demo records the receipt only; no image is uploaded. Legacy earned progress is left intact and labelled as recorded before the rule.
+
+### Future AI review (not implemented)
+Use a private, opt-in provider adapter after legal/privacy and cost review. Assess whether the evidence reasonably relates to the specific quest and flag ambiguous, duplicate, or privacy-risk submissions; never infer personality, identity, body quality, health or income. Treat confidence as uncertain, not truth. Offer resubmission, accessibility alternatives, deletion and human appeal; never punish users for model errors. Do not send private partner imports or raw sensitive documents to the AI. Review processor storage/training settings and fund a small capped test before enabling it. For now there is no paid model and no claim of AI verification.

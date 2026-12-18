@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { randomBytes, randomUUID, scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { freshState } from './engine.js';
+import {PROOF_RETENTION_MS} from './server-proof.mjs';
 
 const scryptAsync = promisify(scrypt);
 const DUMMY_SALT = randomBytes(16);
@@ -15,6 +16,7 @@ export function openDb(path) {
   const db = new DatabaseSync(path);
   db.exec(`
     PRAGMA foreign_keys=ON;
+    PRAGMA secure_delete=ON;
     PRAGMA busy_timeout=5000;
     PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS users (
@@ -33,8 +35,24 @@ export function openDb(path) {
     );
     CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires_at);
     CREATE INDEX IF NOT EXISTS session_user ON sessions(user_id);
+    CREATE TABLE IF NOT EXISTS proofs (
+      proof_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      day TEXT NOT NULL,
+      quest_id TEXT NOT NULL,
+      digest TEXT NOT NULL,
+      mime TEXT NOT NULL CHECK(mime='image/jpeg'),
+      image_bytes BLOB NOT NULL,
+      width INTEGER NOT NULL,
+      height INTEGER NOT NULL,
+      submitted_at INTEGER NOT NULL,
+      UNIQUE(user_id, day, quest_id),
+      UNIQUE(user_id, digest)
+    );
+    CREATE INDEX IF NOT EXISTS proof_retention ON proofs(submitted_at);
   `);
   if(path !== ':memory:') chmodSync(path, 0o600);
+  cleanupExpiredProofs(db);
   return db;
 }
 
@@ -109,4 +127,23 @@ export function deleteUser(db,id) {
     }
     db.exec('COMMIT');
   } catch (err) { db.exec('ROLLBACK'); throw err; }
+  compactWal(db);
+}
+
+// Raw proof bytes are never returned by the API; only receipt metadata is kept
+// in the player's completion history.
+export function insertProof(db,userId,day,questId,proof) {
+  db.prepare('INSERT INTO proofs(proof_id,user_id,day,quest_id,digest,mime,image_bytes,width,height,submitted_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .run(proof.proofId,userId,day,questId,proof.digest,proof.mime,proof.bytes,proof.width,proof.height,Date.now());
+}
+export function cleanupExpiredProofs(db) {
+  const result=db.prepare('DELETE FROM proofs WHERE submitted_at<=?').run(Date.now()-PROOF_RETENTION_MS);
+  if(result.changes>0) compactWal(db);
+}
+export function removeProofs(db,userId) {
+  db.prepare('DELETE FROM proofs WHERE user_id=?').run(userId);
+}
+export function compactWal(db) {
+  // secure_delete clears deleted cells; checkpoint old WAL frames when possible.
+  db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
 }

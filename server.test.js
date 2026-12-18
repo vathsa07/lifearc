@@ -5,9 +5,21 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from './server.mjs';
+import { DatabaseSync } from 'node:sqlite';
 import { ALL, daily, stats } from './engine.js';
 
 const PASSWORD = 'test-only-12345';
+// Small real baseline JPEG data, generated offline from solid colours (not user data).
+const JPEG_FIXTURES = [
+  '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',
+];
+const proof = (i=0) => ({imageBase64:JPEG_FIXTURES[i]});
+
 const indiaDay = () => {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
@@ -135,14 +147,14 @@ test('cross-origin writes and non-JSON auth mutations fail without changing acco
   await withServer(async ({url})=>{
     const c=client(url); const registered=await register(c,'Mira');
     const q=daily(registered.data.state,registered.data.serverDay)[0];
-    const malicious={action:'complete',id:q.id,duration:0};
+    const malicious={action:'complete',id:q.id,duration:0,proof:proof(0)};
     const cross=await c.post('/api/progress/action',malicious,{headers:{origin:'https://attacker.invalid'}});
     assert.equal(cross.status,403);
     const form=await c.request('/api/progress/action',{method:'POST',body:'action=complete&id='+q.id,headers:{'content-type':'application/x-www-form-urlencoded'}});
     assert.ok(form.status>=400);
     const me=await c.request('/api/me');
     assert.equal(me.data.state.completions.length,0);
-    const oversized=await c.post('/api/progress/action',{action:'profile',name:'x'.repeat(13000)});
+    const oversized=await c.post('/api/progress/action',{action:'profile',name:'x'.repeat(500000)});
     assert.equal(oversized.status,413);
     const malformed=await c.post('/api/progress/action','{broken',{headers:{'content-type':'application/json'}});
     assert.ok(malformed.status>=400);
@@ -157,30 +169,34 @@ test('server-calculated XP, server day and atomic duplicate completion with acco
     const br=await register(b,'Bina');
     assert.notEqual(ar.data.user.id,br.data.user.id);
     const key=ar.data.serverDay; const q=daily(ar.data.state,key)[0];
-    const invalid=await a.post('/api/progress/action',{action:'complete',id:'not-a-real-quest',duration:0});
+    const invalid=await a.post('/api/progress/action',{action:'complete',id:'not-a-real-quest',duration:0,proof:proof(0)});
     assert.ok(invalid.status>=400);
-    const fake={action:'complete',id:q.id,duration:25,day:'1900-01-01',xp:999999,userId:br.data.user.id,state:{completions:[{xp:999999}]},method:'verified'};
+    const fake={action:'complete',id:q.id,duration:25,day:'1900-01-01',xp:999999,userId:br.data.user.id,state:{completions:[{xp:999999}]},method:'verified',proof:proof(0)};
     const first=await a.post('/api/progress/action',fake);
     if (first.status === 200){
       const saved=first.data.state.completions.find(item=>item.id===q.id);
       assert.equal(saved.xp,q.xp);
       assert.equal(saved.day,key);
+      assert.equal(saved.proof.status,'submitted-unverified');
       assert.notEqual(saved.method,'verified');
     } else {
       assert.ok(first.status>=400);
-      const normal=await a.post('/api/progress/action',{action:'complete',id:q.id,duration:25});
+      const normal=await a.post('/api/progress/action',{action:'complete',id:q.id,duration:25,proof:proof(0)});
       assert.equal(normal.status,200,JSON.stringify(normal.data));
     }
-    const duplicate=await a.post('/api/progress/action',{action:'complete',id:q.id,duration:25});
+    const duplicate=await a.post('/api/progress/action',{action:'complete',id:q.id,duration:25,proof:proof(0)});
     assert.equal(duplicate.status,409);
     let me=await a.request('/api/me');
     const second=daily(me.data.state,key).find(quest=>quest.id!==q.id);
-    const duplicates=await Promise.all([0,1].map(()=>a.post('/api/progress/action',{action:'complete',id:second.id,duration:15})));
+    assert.equal((await a.post('/api/progress/action',{action:'complete',id:second.id,duration:15,proof:proof(0)})).status,409,'Same uploaded image must not award XP twice');
+    const duplicates=await Promise.all([0,1].map(()=>a.post('/api/progress/action',{action:'complete',id:second.id,duration:15,proof:proof(1)})));
     assert.deepEqual(duplicates.map(x=>x.status).sort((x,y)=>x-y),[200,409]);
     me=await a.request('/api/me');
     assert.equal(me.data.state.completions.length,2);
     assert.equal(stats(me.data.state,key).xp,q.xp+second.xp);
     assert.equal(stats(me.data.state,key).days,1);
+    assert.equal(me.data.state.completions.filter(item=>item.proof?.status==='submitted-unverified').length,2);
+    assertNoSecret(me.data,...JPEG_FIXTURES);
     const other=await b.request('/api/me');
     assert.equal(other.data.state.completions.length,0);
     assert.equal(other.data.user.id,br.data.user.id);
@@ -195,23 +211,23 @@ test('daily quest eligibility, side quest reveal and reset preserve legitimate i
     const q=daily(r.data.state,key)[0];
     const unavailable=ALL.find(quest=>!quest.id.startsWith('side-')&&!daily(r.data.state,key).some(x=>x.id===quest.id));
     assert.ok(unavailable);
-    assert.ok((await c.post('/api/progress/action',{action:'complete',id:unavailable.id,duration:1})).status>=400);
+    assert.ok((await c.post('/api/progress/action',{action:'complete',id:unavailable.id,duration:1,proof:proof(0)})).status>=400);
     const skip=await c.post('/api/progress/action',{action:'skip',id:q.id});
     assert.equal(skip.status,200);
     assert.ok(!daily(skip.data.state,key).some(x=>x.id===q.id));
-    assert.ok((await c.post('/api/progress/action',{action:'complete',id:q.id,duration:1})).status>=400);
+    assert.ok((await c.post('/api/progress/action',{action:'complete',id:q.id,duration:1,proof:proof(0)})).status>=400);
     const restore=await c.post('/api/progress/action',{action:'restore'});
     assert.equal(restore.status,200);
     assert.ok(daily(restore.data.state,key).some(x=>x.id===q.id));
-    const sideAttempt=await c.post('/api/progress/action',{action:'complete',id:'side-song',duration:1});
+    const sideAttempt=await c.post('/api/progress/action',{action:'complete',id:'side-song',duration:1,proof:proof(0)});
     assert.ok(sideAttempt.status>=400);
     const revealed=await c.post('/api/progress/action',{action:'reveal'});
     assert.equal(revealed.status,200);
     const side=revealed.data.state.revealed[key];
     assert.ok(side?.startsWith('side-'));
-    const done=await c.post('/api/progress/action',{action:'complete',id:side,duration:1});
+    const done=await c.post('/api/progress/action',{action:'complete',id:side,duration:1,proof:proof(0)});
     assert.equal(done.status,200);
-    assert.equal((await c.post('/api/progress/action',{action:'complete',id:side,duration:1})).status,409);
+    assert.equal((await c.post('/api/progress/action',{action:'complete',id:side,duration:1,proof:proof(0)})).status,409);
     const reset=await c.post('/api/progress/action',{action:'reset'});
     assert.equal(reset.status,200);
     assert.equal(reset.data.state.completions.length,0);
@@ -290,7 +306,7 @@ test('SQLite state persists across restart and account deletion revokes access',
     runtime=await startServer(dbPath);
     const c=client(runtime.url); const r=await register(c,'Nila');
     const d=r.data.serverDay; const q=daily(r.data.state,d)[0];
-    assert.equal((await c.post('/api/progress/action',{action:'complete',id:q.id,duration:1})).status,200);
+    assert.equal((await c.post('/api/progress/action',{action:'complete',id:q.id,duration:1,proof:proof(0)})).status,200);
     await runtime.close();
     runtime=await startServer(dbPath);
     const second=client(runtime.url);
@@ -298,6 +314,8 @@ test('SQLite state persists across restart and account deletion revokes access',
     assert.equal(login.status,200);
     assert.equal(login.data.user.id,r.data.user.id);
     assert.equal(login.data.state.completions[0].xp,q.xp);
+    assert.equal(login.data.state.completions[0].proof.status,'submitted-unverified');
+    { const db=new DatabaseSync(dbPath,{readOnly:true}); try{assert.equal(db.prepare('SELECT count(*) AS n FROM proofs WHERE user_id=?').get(r.data.user.id).n,1);}finally{db.close();} }
     assert.equal((await second.post('/api/progress/action',{action:'delete-account',password:'wrong-password'})).status,403);
     assert.equal((await second.request('/api/me')).status,200);
     const deleteAccount=await second.post('/api/progress/action',{action:'delete-account',password:PASSWORD});
@@ -305,8 +323,63 @@ test('SQLite state persists across restart and account deletion revokes access',
     assert.equal(deleteAccount.data.ok,true);
     assert.equal((await second.request('/api/me')).status,401);
     assert.equal((await client(runtime.url).post('/api/auth/login',{email:'nila@test.invalid',password:PASSWORD})).status,401);
+    { const db=new DatabaseSync(dbPath,{readOnly:true}); try{assert.equal(db.prepare('SELECT count(*) AS n FROM proofs WHERE user_id=?').get(r.data.user.id).n,0);}finally{db.close();} }
   } finally {
     if(runtime) await runtime.close();
+    await rm(dir,{recursive:true,force:true});
+  }
+});
+
+test('proof is mandatory, private, bounded, and removed on reset',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'lifearc-proof-qa-'));
+  let runtime;
+  try{
+    const dbPath=join(dir,'proofs.sqlite');
+    runtime=await startServer(dbPath);
+    const a=client(runtime.url),b=client(runtime.url);
+    const ar=await register(a,'ProofA');
+    const br=await register(b,'ProofB');
+    const key=ar.data.serverDay;
+    const q=daily(ar.data.state,key)[0];
+    const complete=(evidence)=>a.post('/api/progress/action',{action:'complete',id:q.id,duration:3,...(evidence===undefined?{}:{proof:evidence})});
+    assert.equal((await complete()).status,400,'No image, no XP');
+    assert.equal((await complete({imageBase64:'%%%'})).status,400);
+    assert.equal((await complete({imageBase64:Buffer.from('not a photo').toString('base64')})).status,400);
+    assert.equal((await complete({imageBase64:Buffer.from([0xff,0xd8,0xff,0xd9]).toString('base64')})).status,400);
+    const truncated=Buffer.from(JPEG_FIXTURES[2],'base64').subarray(0,-2);
+    assert.equal((await complete({imageBase64:truncated.toString('base64')})).status,400);
+    assert.equal((await complete({imageBase64:Buffer.alloc(301*1024).toString('base64')})).status,413);
+    const before=await a.request('/api/me');
+    assert.equal(before.data.state.completions.length,0);
+    assert.equal(stats(before.data.state,key).xp,0);
+    const awarded=await complete(proof(2));
+    assert.equal(awarded.status,200,JSON.stringify(awarded.data));
+    const recorded=awarded.data.state.completions[0];
+    assert.equal(recorded.xp,q.xp);
+    assert.equal(recorded.proof.status,'submitted-unverified');
+    assert.ok(recorded.proof.proofId);
+    assertNoSecret(awarded.data,JPEG_FIXTURES[2]);
+    assertNoSecret((await a.request('/api/me')).data,JPEG_FIXTURES[2]);
+    assert.equal((await b.request('/api/me')).data.state.completions.length,0);
+    const created=await a.post('/api/guild/create',{name:'Proof Friends',goal:'Private progress'});
+    assert.equal(created.status,200);
+    const joined=await b.post('/api/guild/join',{code:created.data.guild.inviteCode});
+    assert.equal(joined.status,200);
+    assert.equal(joined.data.guild.feed.length,0,'Completing with evidence must not create a public guild post');
+    assertNoSecret(joined.data,JPEG_FIXTURES[2],recorded.proof.proofId);
+    assert.equal((await b.request('/api/proofs/'+recorded.proof.proofId)).status,404);
+    { const db=new DatabaseSync(dbPath,{readOnly:true}); try{
+      assert.equal(db.prepare('SELECT count(*) AS n FROM proofs WHERE user_id=?').get(ar.data.user.id).n,1);
+      assert.equal(db.prepare('SELECT count(*) AS n FROM proofs WHERE user_id=?').get(br.data.user.id).n,0);
+    }finally{db.close();} }
+    assert.equal((await a.post('/api/progress/action',{action:'reset'})).status,200);
+    const resetState=await a.request('/api/me');
+    assert.equal(resetState.data.state.completions.length,0);
+    { const db=new DatabaseSync(dbPath,{readOnly:true});try{
+      assert.equal(db.prepare('SELECT count(*) AS n FROM proofs WHERE user_id=?').get(ar.data.user.id).n,0);
+    }finally{db.close();} }
+  }finally{
+    if(runtime)await runtime.close();
     await rm(dir,{recursive:true,force:true});
   }
 });

@@ -3,8 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, resolve } from 'node:path';
 import { QUESTS, ALL, daily, done, complete, reveal } from './engine.js';
-import { openDb, publicUser, getUserState, byEmail, byId, initialState, matchesPassword, createUser, writeState, startSession, getSessionUser, stopSession, deleteUser, AVATARS } from './server-db.mjs';
+import { openDb, publicUser, getUserState, byEmail, byId, initialState, matchesPassword, createUser, writeState, startSession, getSessionUser, stopSession, deleteUser, AVATARS, insertProof, removeProofs, compactWal, cleanupExpiredProofs } from './server-db.mjs';
 import { initGuild, handleGuild } from './guild-api.mjs';
+import {parseProof,ProofError} from './server-proof.mjs';
 
 const ROOT = fileURLToPath(new URL('./',import.meta.url));
 const CONTENT = {
@@ -72,9 +73,8 @@ function csrfCheck(req,allowedOrigin) {
     fail(415,'Send a JSON request.');
   }
 }
-async function readBody(req) {
+async function readBody(req,max=12*1024) {
   const chunks=[]; let size=0,settled=false;
-  const max=12*1024;
   if(Number(req.headers['content-length'])>max) {req.resume();fail(413,'Request is too large.');}
   // Cap buffered bytes, reject immediately, then allow the stream to drain.
   const payload=await new Promise((resolve,reject)=>{
@@ -129,21 +129,37 @@ function authResponse(db,row) {
 function visibleQuest(state,id,day) {
   return daily(state,day).some(q=>q.id===id)||state.revealed[day]===id;
 }
+function completeWithProof({db,row,body,day}) {
+  if(typeof body.id!=='string'||!ALL.some(q=>q.id===body.id)) fail(400,'Unknown quest.');
+  const duration=body.duration===undefined?0:body.duration;
+  if(!Number.isFinite(duration)||duration<0||duration>86400) fail(400,'Invalid duration.');
+  const proof=parseProof(body.proof);
+  const receipt={proofId:proof.proofId,digest:proof.digest,status:proof.status,source:proof.source};
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const current=byId(db,row.id);
+    if(!current) fail(401,'Please sign in.');
+    const state=getUserState(current);
+    if(done(state,body.id,day)) fail(409,'Quest already completed today.');
+    if(state.completions.some(c=>c.proof?.digest===proof.digest)) fail(409,'This exact evidence image has already been submitted. Attach new evidence.');
+    const result=complete(state,body.id,'Evidence submitted (unverified)',day,{duration:Math.floor(duration),proof:receipt});
+    if(!result.ok) fail(409,result.reason);
+    state.timer=null;
+    insertProof(db,row.id,day,body.id,proof);
+    writeState(db,row.id,state);
+    db.exec('COMMIT');
+    return {state,serverDay:day,result};
+  } catch(err) {
+    db.exec('ROLLBACK');
+    if(String(err?.message).includes('UNIQUE constraint failed: proofs.')) fail(409,'This proof or quest has already been submitted.');
+    throw err;
+  }
+}
 function progress({db,row,body,day}) {
+  if(body.action==='complete') return completeWithProof({db,row,body,day});
   const state=getUserState(row);
   let result;
   switch(body.action) {
-    case 'complete': {
-      if(typeof body.id!=='string'||!ALL.some(q=>q.id===body.id)) fail(400,'Unknown quest.');
-      // Timer data is optional, self-reported, bounded and never used for XP.
-      const duration=body.duration===undefined?0:body.duration;
-      if(!Number.isFinite(duration)||duration<0||duration>86400) fail(400,'Invalid duration.');
-      if(done(state,body.id,day)) fail(409,'Quest already completed today.');
-      result=complete(state,body.id,'Self-confirmed',day,{duration:Math.floor(duration)});
-      if(!result.ok) fail(409,result.reason);
-      state.timer=null;
-      break;
-    }
     case 'skip': {
       if(typeof body.id!=='string'||!QUESTS.some(q=>q.id===body.id)||!daily(state,day).some(q=>q.id===body.id)||done(state,body.id,day)) fail(400,'This suggested quest cannot be swapped.');
       const ids=state.skips[day]??(state.skips[day]=[]);
@@ -191,7 +207,13 @@ function progress({db,row,body,day}) {
     case 'reset': {
       // Explicit progress reset does not delete the account or guild membership.
       const clean=initialState(row.name,state.profile.avatar);
-      writeState(db,row.id,clean);
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        removeProofs(db,row.id);
+        writeState(db,row.id,clean);
+        db.exec('COMMIT');
+      }catch(err){db.exec('ROLLBACK');throw err;}
+      compactWal(db);
       return {state:clean,serverDay:day};
     }
     default: fail(400,'Unknown progress action.');
@@ -232,7 +254,7 @@ export function createServer({dbPath=':memory:',allowedOrigin=process.env.APP_OR
       if(method==='GET'&&url.pathname==='/api/health') return send(200,{ok:true});
       if(!['GET','POST'].includes(method)) fail(405,'Method not allowed.');
       if(method==='POST') csrfCheck(req,allowedOrigin);
-      const body=method==='POST'?await readBody(req):{};
+      const body=method==='POST'?await readBody(req,url.pathname==='/api/progress/action'?425*1024:12*1024):{};
       const token=tokenFrom(req);
       if(method==='POST'&&url.pathname==='/api/auth/register') {
         limit('register:'+ip,20,15*60_000);
@@ -287,7 +309,7 @@ export function createServer({dbPath=':memory:',allowedOrigin=process.env.APP_OR
       }
       fail(404,'API route not found.');
     }catch(err){
-      if(err instanceof HttpError) return send(err.status,{error:err.message});
+      if(err instanceof HttpError||err instanceof ProofError) return send(err.status,{error:err.message});
       // No passwords, request bodies or sensitive account/activity data in logs.
       console.error('LifeArc request failed:',err?.name||'Error');
       return send(500,{error:'Unexpected server error.'});
@@ -296,7 +318,11 @@ export function createServer({dbPath=':memory:',allowedOrigin=process.env.APP_OR
   server.requestTimeout=15_000;
   server.headersTimeout=10_000;
   server.maxHeadersCount=60;
-  server.on('close',()=>db.close());
+  const retentionTimer=setInterval(()=>{
+    try {cleanupExpiredProofs(db)}catch {console.error('LifeArc scheduled evidence cleanup failed');}
+  },60*60*1000);
+  retentionTimer.unref();
+  server.on('close',()=>{clearInterval(retentionTimer);db.close()});
   return server;
 }
 
