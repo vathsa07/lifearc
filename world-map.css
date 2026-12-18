@@ -1,0 +1,20 @@
+#world-map[hidden],#world-map [hidden]{display:none!important}
+#world-map{position:fixed;z-index:20;right:max(16px,env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom));font:inherit;color:#f6f4ed}
+#world-map .map-toggle{width:56px;height:56px;border:1px solid #b2daca;border-radius:50%;background:#202633;color:#b2daca;box-shadow:0 3px 18px #0008;display:grid;place-content:center;text-align:center;font-size:22px;line-height:1}
+#world-map .map-toggle span{font-size:10px;margin-top:4px}
+#world-map .map-panel{position:absolute;right:0;bottom:65px;width:min(340px,calc(100vw - 32px));border:1px solid #53675f;border-radius:18px;background:#1a1e28;padding:14px;box-shadow:0 12px 40px #0009;display:grid;gap:10px}
+#world-map .map-heading{display:flex;align-items:center;justify-content:space-between}
+#world-map .map-close,#world-map .map-controls button{padding:9px 12px;border-radius:9px;background:#303c48;color:#fff}
+#world-map .map-controls{display:flex;flex-wrap:wrap;gap:8px}
+#world-map .map-note,#world-map .map-status{font-size:12px;line-height:1.45;color:#b7bdc9}
+#world-map .map-view{height:260px;overflow:hidden;border-radius:10px;background:#293140}
+#world-map .map-view iframe{display:block;width:100%;height:100%;border:0}
+#world-map .map-attribution{font-size:10px;color:#b2daca}
+#world-map.tracking:not(.expanded) .map-panel{display:block;pointer-events:none;width:98px;height:122px;bottom:0;right:0;padding:0;border:0;background:transparent;box-shadow:none}
+#world-map.tracking:not(.expanded) .map-panel>*{display:none}
+#world-map.tracking:not(.expanded) .map-panel .map-view:not([hidden]){display:block;width:98px;height:98px;border-radius:50%;border:2px solid #b2daca}
+#world-map.tracking:not(.expanded) .map-view iframe{pointer-events:none}
+#world-map.tracking:not(.expanded) .map-panel .map-attribution{display:block;font-size:9px;white-space:normal;text-align:center;pointer-events:auto;line-height:1.1;background:#1a1e28;border-radius:4px}
+#world-map.tracking:not(.expanded) .map-toggle.live{position:relative;width:98px;height:98px;margin-bottom:24px;background:transparent;color:transparent;z-index:2;border:0;box-shadow:none}
+#world-map.tracking:not(.expanded) .map-toggle:not(.live)~.map-panel{display:none!important}
+@media(min-width:800px){#world-map{bottom:20px}}
