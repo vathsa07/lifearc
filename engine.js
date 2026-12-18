@@ -53,14 +53,26 @@ export function daily(s,key=dayKey()){
  const order=QUESTS.map((_,i)=>QUESTS[(i+n)%QUESTS.length]);
  return [...completed.map(id=>QUESTS.find(q=>q.id===id)).filter(Boolean),...order.filter(q=>!completed.includes(q.id)&&!excluded.has(q.id))].slice(0,3);
 }
-export function complete(s,id,method='Self-confirmed',key=dayKey(),extra={}){
+export function complete(s,id,method='Proof submitted',key=dayKey(),extra={}){
  const q=ALL.find(q=>q.id===id);
  if(!q||done(s,id,key))return {ok:false,reason:'This quest is already completed or unavailable.'};
  if(!id.startsWith('side-')&&!daily(s,key).some(x=>x.id===id))return {ok:false,reason:'This quest was not selected today.'};
  if(id.startsWith('side-')&&s.revealed[key]!==id)return {ok:false,reason:'Reveal this side quest first.'};
+ // The UI or server must create this receipt from actual accepted image bytes.
+ // A receipt validates the submission contract, not the real-world activity.
+ const proof=extra?.proof;
+ if(!proof||typeof proof.proofId!=='string'||!/^[A-Za-z0-9_-]{8,128}$/.test(proof.proofId)||
+    typeof proof.digest!=='string'||!/^[a-f0-9]{64}$/.test(proof.digest)||
+    proof.status!=='submitted-unverified'||!['server','local-preview'].includes(proof.source)){
+   return {ok:false,reason:'Submit a valid proof image to earn XP.'};
+ }
+ if(s.completions.some(c=>c.proof?.digest===proof.digest)){
+   return {ok:false,reason:'This exact image was already submitted. Choose new evidence or skip the quest.'};
+ }
+ const receipt={proofId:proof.proofId,digest:proof.digest,status:'submitted-unverified',source:proof.source};
  const xp=Math.max(0,Math.min(q.xp,150-stats(s,key).todayXP));
- s.completions.push({id,day:key,xp,method,when:Date.now(),duration:Math.max(0,Number(extra.duration)||0)});
- return {ok:true,xp,quest:q};
+ s.completions.push({id,day:key,xp,method:'Proof submitted (unverified)',when:Date.now(),duration:Math.max(0,Math.min(86400,Number(extra.duration)||0)),proof:receipt});
+ return {ok:true,xp,quest:q,proof:receipt};
 }
 export function reveal(s,key=dayKey()){
  if(s.revealed[key])return SIDE.find(q=>q.id===s.revealed[key]);

@@ -1,0 +1,15 @@
+services:
+  lifearc:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: "8080"
+      DB_PATH: /app/data/lifearc.sqlite
+    volumes:
+      - lifearc-db:/app/data
+    restart: unless-stopped
+volumes:
+  lifearc-db:
