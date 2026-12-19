@@ -24,3 +24,7 @@ body{background:radial-gradient(ellipse at 84% 0%,#382341 0%,transparent 42%),li
 @media(max-width:350px){.arc2-hero-visual .fashion-avatar{right:-36px}}
 .arc2-today .arc2-greeting h1{margin-top:4px}
 .arc2-win-post{display:flex;gap:12px;padding:14px;margin:0 0 10px;background:#2d223b;border:1px solid #514061;border-radius:16px;align-items:flex-start}.arc2-win-post>div:last-child{min-width:0;flex:1}.arc2-win-post strong,.arc2-win-post small{display:block;overflow-wrap:anywhere}.arc2-win-post small{font-size:.83rem;color:var(--muted);margin-top:4px}.arc2-win-post .positive-reactions{margin-top:10px}.arc2-win-post .arc2-ghost{min-height:36px;font-size:.76rem;margin-top:7px}
+.arc2-text-button{display:inline-flex;align-items:center;min-height:36px;margin-top:5px;padding:4px 2px;border:0;background:transparent;color:var(--muted);font-size:.76rem;text-decoration:underline;text-underline-offset:3px}
+.arc2-dialog [data-account-delete]{display:grid;gap:12px}
+.arc2-dialog .arc2-list-card{margin:8px 0}
+.progress-more{width:100%;margin-top:15px}

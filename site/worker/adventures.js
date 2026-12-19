@@ -23,8 +23,8 @@ async function adventuresAPI(req,env,url){
     FROM adventure_checkins c JOIN squad_members sm ON sm.uid=c.uid AND sm.squad=c.squad
     LEFT JOIN progress_photos p ON p.id=c.photo_id
     WHERE c.squad=? AND c.day>=? AND c.day<=? AND c.deleted=0
-    AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=c.uid)
-    ORDER BY c.day DESC,c.created DESC`,uid,uid,m.squad,wanted,shiftAdventureDay(wanted,6));
+    AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=c.uid) AND ${blockedClause('c.uid')}
+    ORDER BY c.day DESC,c.created DESC`,uid,uid,m.squad,wanted,shiftAdventureDay(wanted,6),uid,uid);
   const people=new Set(rows.map(r=>r.uid)).size,days=new Set(rows.map(r=>r.day)).size;
   const moments=rows.map(({uid:ignored,...r})=>({...r,mine:!!r.mine,cheers:Number(r.cheers),quest:adventureFor(r.day)}));
   return {...base,squad:{name:m.name,invite:m.leader===uid?m.invite:null,members:roster.map(r=>({alias:r.alias,mine:!!r.mine,done:!!r.done})),own,ownWin,story:{week:wanted,days,people,total:rows.length,level:memoryLevel(rows.length,people),moments}}};
@@ -51,7 +51,7 @@ async function adventuresAPI(req,env,url){
   if(!awarded)return err('You already checked in today, reused a proof image, or your squad changed.',409);
  }else if(action==='react'){
   if(typeof b.id!=='string'||!/^[a-f0-9]{32}$/.test(b.id)||!(b.emoji===null||ADVENTURE_REACTIONS.includes(b.emoji)))return err('Choose a positive reaction.');
-  const p=await one(db,'SELECT c.id FROM adventure_checkins c JOIN squad_members sm ON sm.uid=c.uid AND sm.squad=c.squad WHERE c.id=? AND c.squad=? AND c.uid<>? AND c.deleted=0 AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=c.uid)',b.id,m.squad,uid);
+  const p=await one(db,'SELECT c.id FROM adventure_checkins c JOIN squad_members sm ON sm.uid=c.uid AND sm.squad=c.squad WHERE c.id=? AND c.squad=? AND c.uid<>? AND c.deleted=0 AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=c.uid) AND '+blockedClause('c.uid'),b.id,m.squad,uid,uid,uid);
   if(!p)return err('Memory not available.',404);
   if(b.emoji===null)await run(db,'DELETE FROM adventure_reactions WHERE post=? AND uid=?',b.id,uid);
   else await run(db,'INSERT INTO adventure_reactions(post,uid,emoji) SELECT ?,uid,? FROM squad_members WHERE uid=? AND squad=? ON CONFLICT(post,uid) DO UPDATE SET emoji=excluded.emoji',b.id,b.emoji,uid,m.squad);

@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from '../dist/server/index.js';
 class D1 {
- constructor(){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');this.db.exec(readFileSync('drizzle/0000_squads.sql','utf8'));this.db.exec(readFileSync('drizzle/0001_daily_wins.sql','utf8'));this.db.exec(readFileSync('drizzle/0002_public_progress.sql','utf8'));this.db.exec(readFileSync('drizzle/0003_squad_adventures.sql','utf8'));this.db.exec(readFileSync('drizzle/0004_squad_homes.sql','utf8'));this.db.exec(readFileSync('drizzle/0005_arc_daily.sql','utf8'))}
+ constructor(phase2=true){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');this.db.exec(readFileSync('drizzle/0000_squads.sql','utf8'));this.db.exec(readFileSync('drizzle/0001_daily_wins.sql','utf8'));this.db.exec(readFileSync('drizzle/0002_public_progress.sql','utf8'));this.db.exec(readFileSync('drizzle/0003_squad_adventures.sql','utf8'));this.db.exec(readFileSync('drizzle/0004_squad_homes.sql','utf8'));this.db.exec(readFileSync('drizzle/0005_arc_daily.sql','utf8'));if(phase2)this.db.exec(readFileSync('drizzle/0006_arc_social.sql','utf8'))}
  prepare(q){const self=this;return {bind(...a){return {sql:q,args:a,async first(){return self.db.prepare(q).get(...a)||null},async all(){return {results:self.db.prepare(q).all(...a)}},async run(){return {meta:self.db.prepare(q).run(...a)}}}}}}
  async batch(stmts){this.db.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());this.db.exec('COMMIT');return out}catch(e){this.db.exec('ROLLBACK');throw e}}
 }
@@ -181,14 +181,18 @@ test('shared homes: durable unlocks, décor movement, personal nooks and approve
  const photo='f'.repeat(32);
  db.db.prepare("INSERT INTO progress_photos(id,uid,day,alias,category,status,created) VALUES(?,?,?,?,?,'pending',?)").run(photo,'bob',day,'Bob','create',Date.now());
  assert.equal((await call('bob','/api/adventures/checkin',{day,mood:'fun',honest:true,photoId:photo,sharePhoto:true})).status,200);
- assert.equal((await get('alice')).data.squad.points,2);
+ assert.equal((await get('alice')).data.squad.points,1);
  assert.equal((await get('alice')).data.squad.memories.find(x=>x.alias==='Bob').photoId,null);
  db.db.prepare("UPDATE progress_photos SET status='approved' WHERE id=?").run(photo);
  assert.equal((await get('alice')).data.squad.memories.find(x=>x.alias==='Bob').photoId,photo);
+ assert.equal((await post('bob','place',{room:'penthouse',slot:1,item:'lamp'})).status,403);
+ const squad=db.db.prepare('SELECT squad FROM squad_members WHERE uid=?').get('alice').squad;
+ for(let i=1;i<=6;i++){const previous=new Date(Date.parse(day+'T00:00:00Z')-i*86400000).toISOString().slice(0,10);db.db.prepare('INSERT INTO home_days(squad,day,receipt) VALUES(?,?,?)').run(squad,previous,'test:'+previous)}
+ db.db.prepare('UPDATE squad_homes SET points=7 WHERE squad=?').run(squad);
  assert.equal((await post('bob','place',{room:'penthouse',slot:1,item:'lamp'})).status,200);
  assert.equal((await get('alice')).data.squad.furniture.find(x=>x.item==='lamp').slot,1);
  assert.equal((await check('carol',jpg(3))).status,200);
- assert.equal((await get('alice')).data.squad.points,3);
+ assert.equal((await get('alice')).data.squad.points,7);
  assert.equal((await post('alice','place',{room:'lounge',slot:2,item:'lamp'})).status,200);
  h=(await get('bob')).data.squad;assert.deepEqual(h.furniture.filter(x=>x.item==='lamp'),[{room:'lounge',slot:2,item:'lamp'}]);
  assert.equal((await post('bob','remove',{room:'lounge',slot:2})).status,200);
@@ -205,14 +209,14 @@ test('shared homes: durable unlocks, décor movement, personal nooks and approve
  assert.equal((await post('dave','place',{room:'lounge',slot:2,item:'lamp',squad:a.squad.invite})).status,403);
  const aliceMemory=(await get('alice')).data.squad.memories.find(x=>x.alias==='Alice');
  assert.equal((await call('alice','/api/adventures/remove',{id:aliceMemory.id})).status,200);
- assert.equal((await get('alice')).data.squad.points,3);
+ assert.equal((await get('alice')).data.squad.points,7);
  assert.equal((await get('alice')).data.squad.memories.some(x=>x.alias==='Alice'),false);
  await call('bob','/api/squads/leave',{});
  assert.equal((await get('bob')).data.squad,null);
- h=(await get('alice')).data.squad;assert.equal(h.points,3);assert.equal(h.memories.some(x=>x.alias==='Bob'),false);assert.equal(h.members.some(x=>x.alias==='Bob'),false);
+ h=(await get('alice')).data.squad;assert.equal(h.points,7);assert.equal(h.memories.some(x=>x.alias==='Bob'),false);assert.equal(h.members.some(x=>x.alias==='Bob'),false);
  await call('bob','/api/squads/join',{alias:'Bob',code:a.squad.invite});
  assert.equal((await check('bob',jpg(4))).status,200);
- h=(await get('alice')).data.squad;assert.equal(h.points,3);assert.equal(h.members.find(x=>x.alias==='Bob').model,null);
+ h=(await get('alice')).data.squad;assert.equal(h.points,7);assert.equal(h.members.find(x=>x.alias==='Bob').model,null);
  db.db.prepare('INSERT INTO progress_bans(uid,created) VALUES(?,?)').run('bob',Date.now());
  assert.equal((await get('bob')).status,403);assert.equal((await get('alice')).data.squad.members.some(x=>x.alias==='Bob'),false);
 });
@@ -224,10 +228,10 @@ test('existing adventures initialize home once and preserve earlier earned point
  const d=(await call('alice','/api/adventures')).data.day;
  db.db.prepare('INSERT INTO adventure_checkins(id,uid,squad,day,mood,digest,created) VALUES(?,?,?,?,?,?,?)').run('2'.repeat(32),'alice',squad,d,'proud','legacy1',Date.now());
  db.db.prepare('INSERT INTO adventure_checkins(id,uid,squad,day,mood,digest,created) VALUES(?,?,?,?,?,?,?)').run('3'.repeat(32),'bob',squad,d,'fun','legacy2',Date.now());
- assert.equal((await call('alice','/api/home')).data.squad.points,2);
- assert.equal((await call('alice','/api/home')).data.squad.points,2);
+ assert.equal((await call('alice','/api/home')).data.squad.points,1);
+ assert.equal((await call('alice','/api/home')).data.squad.points,1);
  await call('bob','/api/squads/leave',{});
- assert.equal((await call('alice','/api/home')).data.squad.points,2);
+ assert.equal((await call('alice','/api/home')).data.squad.points,1);
 });
 
 test('Arc 2 daily ledger: authenticated, one win per day, same proof idempotence, privacy, moderation alignment and deletion',async()=>{
@@ -252,4 +256,89 @@ test('Arc 2 daily ledger: authenticated, one win per day, same proof idempotence
  assert.equal((await call('a','/api/arc/clear',{confirm:true})).status,200);
  assert.equal(db.db.prepare('SELECT count(*) n FROM arc_daily').get().n,0);
  assert.equal((await call('a')).data.wins.length,1); // pending public post still exists, separately removable
+});
+
+
+test('Phase 2: account settings, shared credit, blocks, invite rotation and retryable account removal',async()=>{
+ const db=new D1(),objects=new Map();let failDelete=false;
+ const PHOTOS={put:async(k,v)=>objects.set(k,v),get:async(k)=>objects.has(k)?{body:objects.get(k)}:null,delete:async(k)=>{if(failDelete)throw Error('temporary storage failure');objects.delete(k)}};
+ const env={DB:db,PHOTOS,PROGRESS_MODERATOR_EMAIL:'mod@example.invalid'};
+ const call=async(uid,path,body)=>{const h=new Headers();if(uid){h.set('oai-authenticated-user-id',uid);h.set('oai-authenticated-user-email',uid+'@example.invalid')}if(body!==undefined){h.set('Origin',origin);h.set('Content-Type','application/json')}const r=await worker.fetch(new Request(origin+path,{headers:h,method:body===undefined?'GET':'POST',body:body===undefined?undefined:JSON.stringify(body)}),env);return {status:r.status,data:(r.headers.get('content-type')||'').includes('json')?await r.json():null}};
+ const a=await call('alice','/api/squads/create',{alias:'Alice',name:'The Arc'}),oldCode=a.data.squad.invite;
+ await call('bob','/api/squads/join',{alias:'Bob',code:oldCode});
+ assert.equal((await call('bob','/api/squads/rotate-invite',{})).status,403);
+ const newCode=(await call('alice','/api/squads/rotate-invite',{})).data.squad.invite;
+ assert.notEqual(newCode,oldCode);
+ assert.notEqual((await call('carol','/api/squads/join',{alias:'Carol',code:oldCode})).status,200);
+ const p={alias:'Alice Arc',model:'female',fit:'jade',era:'creative',reminder:'18:30'};
+ assert.equal((await call(null,'/api/arc/profile',p)).status,401);
+ assert.equal((await call('alice','/api/arc/profile',{...p,reminder:'99:00'})).status,400);
+ assert.equal((await call('alice','/api/arc/profile',p)).status,200);
+ assert.deepEqual((await call('alice','/api/arc')).data.profile,p);
+ assert.equal((await call('bob','/api/arc')).data.profile,null);
+ assert.equal((await call('alice','/api/arc/decor',{revision:0,layout:{penthouse:['sofa','lamp',null]}})).status,400);
+ assert.equal((await call('alice','/api/arc/decor',{revision:0,layout:{penthouse:['sofa','sofa',null]}})).status,400);
+ assert.equal((await call('alice','/api/arc/decor',{revision:0,layout:{penthouse:[null,'sofa',null]}})).status,200);
+ assert.equal((await call('alice','/api/arc/decor',{revision:0,layout:{penthouse:['sofa',null,null]}})).status,409);
+ assert.deepEqual((await call('alice','/api/arc')).data.decor,{revision:1,layout:{penthouse:[null,'sofa',null]}});
+ const day=(await call('alice','/api/arc')).data.day;
+ const jpg=n=>Buffer.from([255,216,255,...Array(120).fill(n),255,217]).toString('base64');
+ assert.equal((await call('alice','/api/arc/capture',{day,category:'learn',image:jpg(1),honest:true})).status,200);
+ let share=await call('alice','/api/wins/post',{category:'learn'});
+ assert.equal(share.status,200);
+ assert.equal((await call('alice','/api/home')).data.squad.points,1);
+ assert.equal((await call('alice','/api/adventures/checkin',{day,mood:'proud',image:jpg(2),honest:true})).status,200);
+ assert.equal((await call('bob','/api/adventures/checkin',{day,mood:'fun',image:jpg(3),honest:true})).status,200);
+ assert.equal((await call('alice','/api/home')).data.squad.points,1);
+ assert.ok((await call('alice','/api/home')).data.squad.memories.some(x=>x.mood==='Daily win'));
+ const posted=await call('alice','/api/progress/post',{alias:'Alice Arc',category:'learn',image:jpg(1),consent:true});
+ assert.equal(posted.status,200);
+ const id=posted.data.own.id;
+ assert.equal((await call('mod','/api/progress/review',{id,decision:'approve'})).status,200);
+ assert.equal((await call('bob','/api/progress/photo/'+id)).status,200);
+ assert.equal((await call('bob','/api/progress/react',{id,emoji:'🔥'})).status,200);
+ const blocked=await call('bob','/api/account/block',{scope:'public',id});assert.equal(blocked.status,200);assert.equal(blocked.data.blocks.length,1);
+ const token=blocked.data.blocks[0].token;
+ assert.equal((await call('bob','/api/progress')).data.feed.some(x=>x.id===id),false);
+ assert.notEqual((await call('bob','/api/progress/photo/'+id)).status,200);
+ assert.notEqual((await call('bob','/api/progress/react',{id,emoji:'🔥'})).status,200);
+ assert.equal((await call('bob','/api/wins')).data.feed.some(x=>x.id===share.data.feed.find(x=>x.mine).id),false);
+ assert.equal((await call('alice','/api/home')).data.squad.memories.some(x=>x.alias==='Bob'),false);
+ await call('bob','/api/squads/leave',{});
+ assert.notEqual((await call('bob','/api/squads/join',{alias:'Bob',code:newCode})).status,200);
+ assert.equal((await call('bob','/api/account/unblock',{token})).status,200);
+ assert.equal((await call('bob','/api/progress/photo/'+id)).status,200);
+ assert.equal((await call('bob','/api/squads/join',{alias:'Bob',code:newCode})).status,200);
+ assert.equal((await call('alice','/api/account/export')).data.profile.alias,p.alias);
+ assert.equal((await call('alice','/api/account/delete',{confirm:'no'})).status,400);
+ failDelete=true;
+ assert.equal((await call('alice','/api/account/delete',{confirm:'DELETE'})).status,503);
+ assert.equal((await call('alice','/api/account')).data.deleting,true);
+ assert.notEqual((await call('bob','/api/progress/photo/'+id)).status,200);
+ failDelete=false;
+ assert.equal((await call('alice','/api/account/delete',{confirm:'DELETE'})).status,200);
+ assert.equal(objects.size,0);
+ assert.equal((await call('alice','/api/arc')).data.profile,null);
+ assert.equal((await call('alice','/api/arc')).data.wins.length,0);
+ assert.equal((await call('bob','/api/home')).data.squad.points,1);
+});
+
+
+test('Phase 2 migration retains old room and collectible unlocks; public feed cursor is complete',async()=>{
+ const db=new D1(false),day=new Date(Date.now()+19800000).toISOString().slice(0,10);
+ db.db.prepare('INSERT INTO squads(id,name,invite,leader,created) VALUES(?,?,?,?,?)').run('crew','Legacy Crew','OLDCODE','alice',1);
+ db.db.prepare('INSERT INTO squad_members(uid,squad,alias,joined) VALUES(?,?,?,?)').run('alice','crew','Alice',1);
+ db.db.prepare('INSERT INTO squad_homes(squad,points,created) VALUES(?,?,?)').run('crew',12,1);
+ db.db.prepare('INSERT INTO home_furniture(squad,room,slot,item) VALUES(?,?,?,?)').run('crew','rooftop',0,'frame');
+ db.db.exec(readFileSync('drizzle/0006_arc_social.sql','utf8'));
+ const env={DB:db,PHOTOS:{},PROGRESS_MODERATOR_EMAIL:'mod@example.invalid'};
+ const call=async(path,body)=>{const h=new Headers({'oai-authenticated-user-id':'alice','oai-authenticated-user-email':'alice@example.invalid'});if(body!==undefined){h.set('Origin',origin);h.set('Content-Type','application/json')}const r=await worker.fetch(new Request(origin+path,{headers:h,method:body===undefined?'GET':'POST',body:body===undefined?undefined:JSON.stringify(body)}),env);return {status:r.status,data:await r.json()}};
+ const home=(await call('/api/home')).data.squad;
+ assert.equal(home.points,12);assert.equal(home.legacyPoints,12);assert.equal(home.furniture[0].item,'frame');
+ assert.equal((await call('/api/home/place',{room:'rooftop',slot:1,item:'daybed'})).status,200);
+ const insert=db.db.prepare("INSERT INTO progress_photos(id,uid,day,alias,category,status,created) VALUES(?,?,?,?,?,'approved',?)");
+ for(let i=0;i<25;i++)insert.run(i.toString(16).padStart(32,'0'),'member'+i,day,'Player '+i,'learn',Date.now()-Math.floor(i/2));
+ let r=(await call('/api/progress')).data;assert.equal(r.feed.length,12);const all=[...r.feed];
+ while(r.next){r=(await call('/api/progress?before='+encodeURIComponent(r.next))).data;all.push(...r.feed)}
+ assert.equal(all.length,25);assert.equal(new Set(all.map(x=>x.id)).size,25);
 });

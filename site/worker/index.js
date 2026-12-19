@@ -23,7 +23,7 @@ async function snapshot(db,uid){
  const roster=members.map(row=>({alias:row.alias,you:!!row.is_you,captain:!!row.captain,points:Number(row.points)}));
  const done=(await many(db,'SELECT quest FROM squad_proofs WHERE uid=? AND squad=? AND week=?',uid,squad,week)).map(x=>x.quest);
  const unlocked=done.filter(id=>a.quests.some(q=>q.id===id)).length>=2;
- const feed=await many(db,'SELECT c.id,m.alias,c.uid=? AS mine,c.phrase,c.created FROM squad_cheers c JOIN squad_members m ON c.uid=m.uid AND c.squad=m.squad WHERE c.squad=? ORDER BY c.created DESC LIMIT 25',uid,squad);
+ const feed=await many(db,'SELECT c.id,m.alias,c.uid=? AS mine,c.phrase,c.created FROM squad_cheers c JOIN squad_members m ON c.uid=m.uid AND c.squad=m.squad WHERE c.squad=? AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=c.uid) AND '+blockedClause('c.uid')+' ORDER BY c.created DESC LIMIT 25',uid,squad,uid,uid);
  const match=await matchOf(db,squad,week);
  let battle=null;
  if(match){
@@ -80,6 +80,7 @@ async function squadAPI(req,db,url){
  const uid=req.headers.get('oai-authenticated-user-id');
  if(!uid||!req.headers.get('oai-authenticated-user-email'))return req.method==='GET'?json({signedIn:false}):err('Sign in to use live squads.',401);
  if(!db)return err('Shared storage is unavailable.',503);
+ if(await one(db,'SELECT 1 FROM progress_bans WHERE uid=?',uid))return err('Account suspended.',403);
  if(req.method==='GET'&&url.pathname==='/api/squads')return json(await snapshot(db,uid));
  if(req.method!=='POST')return err('Not found.',404);
  if(req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/json'))return err('Request must be same-origin JSON.',403);
@@ -102,6 +103,7 @@ async function squadAPI(req,db,url){
    if(!/^[A-F0-9]{10}$/.test(code))return err('Enter the 10-character invite code.');
    const target=await one(db,'SELECT id FROM squads WHERE invite=?',code);
    if(!target)return err('Invite not found.',404);
+   if(await one(db,'SELECT 1 FROM squad_members sm JOIN arc_blocks ab ON (ab.owner=? AND ab.target=sm.uid) OR (ab.target=? AND ab.owner=sm.uid) WHERE sm.squad=?',uid,uid,target.id))return err('This crew is unavailable.',403);
    try{
    const r=await run(db,'INSERT INTO squad_members(uid,squad,alias,joined) SELECT ?,id,?,? FROM squads WHERE id=? AND (SELECT count(*) FROM squad_members WHERE squad=squads.id)<4 AND NOT EXISTS(SELECT 1 FROM squad_match_sides WHERE squad=squads.id AND week=?)',uid,b.alias.trim(),Date.now(),target.id,w);
    if(!changed(r))return err('Squad is full or already in a battle this week.',409);
@@ -112,6 +114,7 @@ async function squadAPI(req,db,url){
  }
  if(!m)return err('Create or join a squad first.',403);
  if(action==='leave'){await leave(db,m,uid);return json(await snapshot(db,uid))}
+ if(action==='rotate-invite'){if(m.leader!==uid)return err('Captain only.',403);await run(db,'UPDATE squads SET invite=? WHERE id=? AND leader=?',random().slice(0,10).toUpperCase(),m.squad,uid);return json(await snapshot(db,uid))}
  if(action==='match')return opponent(db,m,uid);
  if(action==='unqueue'){if(m.leader!==uid)return err('Captain only.',403);await run(db,'DELETE FROM squad_queue WHERE squad=? AND week=?',m.squad,w);return json(await snapshot(db,uid))}
  if(action==='cheer'){
@@ -142,11 +145,12 @@ async function winsAPI(req,db,url){
  const uid=req.headers.get('oai-authenticated-user-id');
  if(!uid||!req.headers.get('oai-authenticated-user-email'))return req.method==='GET'?json({signedIn:false}):err('Sign in first.',401);
  if(!db)return err('Storage unavailable.',503);
+ if(await one(db,'SELECT 1 FROM progress_bans WHERE uid=?',uid))return err('Account suspended.',403);
  const m=await member(db,uid),day=indiaDay();
  const snapshot=async()=>{
   const mine=await one(db,'SELECT id,category,deleted FROM daily_wins WHERE uid=? AND day=?',uid,day);
   if(!m)return {signedIn:true,hasSquad:false,day,mine:mine?{category:mine.category,deleted:!!mine.deleted}:null,feed:[]};
-  const feed=await many(db,'SELECT w.id,w.category,w.uid=? AS mine,m.alias,(SELECT emoji FROM daily_win_reactions WHERE post=w.id AND uid=?) AS reaction,(SELECT count(*) FROM daily_win_reactions r JOIN squad_members sm ON sm.uid=r.uid AND sm.squad=w.squad WHERE r.post=w.id) AS cheers FROM daily_wins w JOIN squad_members m ON m.uid=w.uid AND m.squad=w.squad WHERE w.squad=? AND w.day=? AND w.deleted=0 ORDER BY w.created DESC',uid,uid,m.squad,day);
+  const feed=await many(db,'SELECT w.id,w.category,w.uid=? AS mine,m.alias,(SELECT emoji FROM daily_win_reactions WHERE post=w.id AND uid=?) AS reaction,(SELECT count(*) FROM daily_win_reactions r JOIN squad_members sm ON sm.uid=r.uid AND sm.squad=w.squad WHERE r.post=w.id) AS cheers FROM daily_wins w JOIN squad_members m ON m.uid=w.uid AND m.squad=w.squad WHERE w.squad=? AND w.day=? AND w.deleted=0 AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=w.uid) AND '+blockedClause('w.uid')+' ORDER BY w.created DESC',uid,uid,m.squad,day,uid,uid);
   return {signedIn:true,hasSquad:true,invite:m.leader===uid?m.invite:null,day,mine:mine?{category:mine.category,deleted:!!mine.deleted}:null,feed:feed.map(x=>({id:x.id,category:x.category,mine:!!x.mine,alias:x.alias,reaction:x.reaction,cheers:x.mine?Number(x.cheers):undefined}))};
  };
  if(req.method==='GET'&&url.pathname==='/api/wins')return json(await snapshot());
@@ -159,11 +163,17 @@ async function winsAPI(req,db,url){
   if(Object.keys(b).length!==1||!WIN_CATEGORIES.includes(b.category))return err('Choose a preset win category only.');
   const captured=await one(db,'SELECT category FROM arc_daily WHERE uid=? AND day=?',uid,day);
   if(captured&&captured.category!==b.category)return err('Use the category of today’s clocked win.',409);
-  const r=await run(db,'INSERT OR IGNORE INTO daily_wins(id,uid,squad,day,category,created) SELECT ?,uid,squad,?,?,? FROM squad_members WHERE uid=? AND squad=?',random(),day,b.category,Date.now(),uid,m.squad);
+  const eligible=!!captured||!!await one(db,"SELECT 1 FROM progress_photos WHERE uid=? AND day=? AND category=? AND status IN ('pending','approved')",uid,day,b.category);
+  const id=random();
+  if(eligible)await ensureHome(db,m.squad,day);
+  const results=await db.batch([
+   stmt(db,'INSERT OR IGNORE INTO daily_wins(id,uid,squad,day,category,created) SELECT ?,uid,squad,?,?,? FROM squad_members WHERE uid=? AND squad=?',id,day,b.category,Date.now(),uid,m.squad),
+   ...eligible?await homeDaySteps(db,uid,m.squad,day,id,'win'):[]
+  ]);const r=results[0];
   if(!changed(r))return err('You already shared a win today, or your squad changed.',409);
  }else if(action==='react'){
   if(Object.keys(b).length!==2||typeof b.id!=='string'||b.id.length!==32||!(b.emoji===null||WIN_REACTIONS.includes(b.emoji)))return err('Choose a positive reaction.');
-  const p=await one(db,'SELECT w.id FROM daily_wins w JOIN squad_members a ON a.uid=w.uid AND a.squad=w.squad JOIN squad_members r ON r.uid=? AND r.squad=w.squad WHERE w.id=? AND w.squad=? AND w.day=? AND w.deleted=0 AND w.uid<>?',uid,b.id,m.squad,day,uid);
+  const p=await one(db,'SELECT w.id FROM daily_wins w JOIN squad_members a ON a.uid=w.uid AND a.squad=w.squad JOIN squad_members r ON r.uid=? AND r.squad=w.squad WHERE w.id=? AND w.squad=? AND w.day=? AND w.deleted=0 AND w.uid<>? AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=w.uid) AND '+blockedClause('w.uid'),uid,b.id,m.squad,day,uid,uid,uid);
   if(!p)return err('Win not available.',404);
   if(b.emoji===null)await run(db,'DELETE FROM daily_win_reactions WHERE post=? AND uid=?',b.id,uid);
   else await run(db,'INSERT INTO daily_win_reactions(post,uid,emoji) VALUES(?,?,?) ON CONFLICT(post,uid) DO UPDATE SET emoji=excluded.emoji',b.id,uid,b.emoji);
@@ -173,6 +183,9 @@ async function winsAPI(req,db,url){
 export default {async fetch(req,env){
  try{
  const url=new URL(req.url);
+ if(url.pathname==='/api/account'||url.pathname.startsWith('/api/account/'))return await accountAPI(req,env,url);
+ const uid=req.headers.get('oai-authenticated-user-id');
+ if(uid&&env.DB&&url.pathname.startsWith('/api/')&&!(req.method==='GET'&&url.pathname==='/api/arc')&&await one(env.DB,'SELECT 1 FROM arc_deletions WHERE uid=?',uid))return err('Account deletion is in progress. Open Me to retry cleanup.',409);
  if(url.pathname==='/api/arc'||url.pathname.startsWith('/api/arc/'))return await arcAPI(req,env,url);
  if(url.pathname==='/api/home'||url.pathname.startsWith('/api/home/'))return await homeAPI(req,env,url);
  if(url.pathname==='/api/adventures'||url.pathname.startsWith('/api/adventures/'))return await adventuresAPI(req,env,url);

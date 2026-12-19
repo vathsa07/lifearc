@@ -5,43 +5,58 @@ async function homeToken(uid,day){
 }
 async function ensureHome(db,squad,day=adventureDate()){
  const r=await run(db,`INSERT OR IGNORE INTO squad_homes(squad,points,created)
- SELECT s.id,(SELECT count(*) FROM adventure_checkins c WHERE c.squad=s.id AND c.deleted=0),?
+ SELECT s.id,(SELECT count(DISTINCT c.day) FROM adventure_checkins c WHERE c.squad=s.id AND c.deleted=0),?
  FROM squads s WHERE s.id=?`,Date.now(),squad);
- // Seed existing day receipts so today's already-counted moments cannot be credited again
- // after someone leaves or switches crews. The receipts contain no raw identity or photo.
  if(changed(r)){
-  await run(db,"INSERT OR IGNORE INTO home_furniture(squad,room,slot,item) SELECT squad,'penthouse',0,'sofa' FROM squad_homes WHERE squad=?",squad);
+  await db.batch([
+   stmt(db,"INSERT OR IGNORE INTO home_furniture(squad,room,slot,item) VALUES(?,'penthouse',0,'sofa')",squad),
+   stmt(db,"INSERT OR IGNORE INTO home_days(squad,day,receipt) SELECT squad,day,'legacy:'||day FROM adventure_checkins WHERE squad=? AND deleted=0 GROUP BY squad,day",squad)
+  ]);
   const existing=await many(db,'SELECT uid,id FROM adventure_checkins WHERE squad=? AND day=?',squad,day);
   if(existing.length)await db.batch(await Promise.all(existing.map(async c=>stmt(db,'INSERT OR IGNORE INTO home_receipts(token,day,checkin) VALUES(?,?,?)',await homeToken(c.uid,day),day,c.id))));
  }
- return one(db,'SELECT points FROM squad_homes WHERE squad=?',squad);
+ return one(db,'SELECT points,legacy_points FROM squad_homes WHERE squad=?',squad);
+}
+// One global day receipt per player and one credited date per crew. Both entry
+// points use the same transaction, so a win and an adventure cannot double-award.
+async function homeDaySteps(db,uid,squad,day,id,source){
+ const token=await homeToken(uid,day),table=source==='win'?'daily_wins':'adventure_checkins';
+ return [
+  stmt(db,`INSERT OR IGNORE INTO home_receipts(token,day,checkin) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM ${table} WHERE id=? AND squad=? AND deleted=0)`,token,day,id,id,squad),
+  stmt(db,'INSERT OR IGNORE INTO home_days(squad,day,receipt) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM home_receipts WHERE token=? AND checkin=?)',squad,day,id,token,id),
+  stmt(db,'UPDATE squad_homes SET points=points+1 WHERE squad=? AND EXISTS(SELECT 1 FROM home_days WHERE squad=? AND day=? AND receipt=?)',squad,squad,day,id),
+  stmt(db,'DELETE FROM home_receipts WHERE day<?',day)
+ ];
 }
 async function creditCheckin(db,uid,squad,day,checkinId,mood,digest,photoId){
  await ensureHome(db,squad,day);
- const token=await homeToken(uid,day);
- // All check-in and award mutations are atomic. A newly inserted receipt is unique
- // for this check-in; reusing a day token cannot earn points again.
  const results=await db.batch([
   stmt(db,'INSERT OR IGNORE INTO adventure_checkins(id,uid,squad,day,mood,digest,photo_id,created) SELECT ?,uid,squad,?,?,?,?,? FROM squad_members WHERE uid=? AND squad=?',checkinId,day,mood,digest,photoId,Date.now(),uid,squad),
-  stmt(db,'INSERT OR IGNORE INTO home_receipts(token,day,checkin) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM adventure_checkins WHERE id=? AND squad=?)',token,day,checkinId,checkinId,squad),
-  stmt(db,'UPDATE squad_homes SET points=points+1 WHERE squad=? AND EXISTS(SELECT 1 FROM home_receipts WHERE token=? AND checkin=?)',squad,token,checkinId),
-  stmt(db,'DELETE FROM home_receipts WHERE day<?',day)
+  ...await homeDaySteps(db,uid,squad,day,checkinId,'adventure')
  ]);
  return changed(results[0]);
 }
+const HOME_WIN_LABELS={move:['🏃','Moved my body'],learn:['📚','Learned something'],create:['🎨','Made something'],care:['🌱','Took care of myself'],connect:['🤝','Showed up for someone'],focus:['🎯','Finished something'],courage:['✨','Did something brave'],rest:['🌙','Rested intentionally'],career:['💼','Made career progress'],money:['💸','Managed my money']};
 async function homeSnapshot(db,uid,m){
  if(!m)return {signedIn:true,squad:null};
  const h=await ensureHome(db,m.squad);
  if(!h)return {signedIn:true,squad:null};
  const members=await many(db,`SELECT sm.alias,sm.uid=? AS mine,n.theme,n.model,n.fit
  FROM squad_members sm LEFT JOIN home_nooks n ON n.squad=sm.squad AND n.uid=sm.uid
- WHERE sm.squad=? AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=sm.uid) ORDER BY sm.joined,sm.uid`,uid,m.squad);
+ WHERE sm.squad=? AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=sm.uid) AND ${blockedClause('sm.uid')} ORDER BY sm.joined,sm.uid`,uid,m.squad,uid,uid);
  const furniture=await many(db,'SELECT room,slot,item FROM home_furniture WHERE squad=? ORDER BY room,slot',m.squad);
  const memories=await many(db,`SELECT c.id,c.day,c.mood,sm.alias,CASE WHEN p.status='approved' AND p.uid=c.uid AND p.day=c.day THEN p.id ELSE NULL END AS photoId
  FROM adventure_checkins c JOIN squad_members sm ON sm.uid=c.uid AND sm.squad=c.squad LEFT JOIN progress_photos p ON p.id=c.photo_id
  WHERE c.squad=? AND c.deleted=0 AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=c.uid)
- ORDER BY c.day DESC,c.created DESC LIMIT 12`,m.squad);
- return {signedIn:true,squad:{name:m.name,points:Number(h.points),members:members.map(x=>({...x,mine:!!x.mine})),furniture,memories:memories.map(x=>({...x,quest:adventureFor(x.day).title,icon:adventureFor(x.day).icon}))}};
+ AND ${blockedClause('c.uid')} ORDER BY c.day DESC,c.created DESC LIMIT 12`,m.squad,uid,uid);
+ const shared=await many(db,`SELECT w.id,w.day,w.category,sm.alias,CASE WHEN p.status='approved' THEN p.id ELSE NULL END AS photoId
+ FROM daily_wins w JOIN squad_members sm ON sm.uid=w.uid AND sm.squad=w.squad
+ LEFT JOIN progress_photos p ON p.uid=w.uid AND p.day=w.day AND p.category=w.category
+ WHERE w.squad=? AND w.deleted=0 AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=w.uid) AND ${blockedClause('w.uid')}
+ AND (EXISTS(SELECT 1 FROM arc_daily a WHERE a.uid=w.uid AND a.day=w.day AND a.category=w.category) OR p.status IN ('pending','approved'))
+ ORDER BY w.day DESC,w.created DESC LIMIT 12`,m.squad,uid,uid);
+ const all=[...memories.map(x=>({...x,quest:adventureFor(x.day).title,icon:adventureFor(x.day).icon})),...shared.map(x=>({...x,mood:'Daily win',quest:(HOME_WIN_LABELS[x.category]||['✦','Daily win'])[1],icon:(HOME_WIN_LABELS[x.category]||['✦','Daily win'])[0]}))].sort((a,b)=>b.day.localeCompare(a.day)).slice(0,12);
+ return {signedIn:true,squad:{name:m.name,points:Number(h.points),legacyPoints:Number(h.legacy_points),members:members.map(x=>({...x,mine:!!x.mine})),furniture,memories:all}};
 }
 async function homeAPI(req,env,url){
  const uid=req.headers.get('oai-authenticated-user-id'),email=req.headers.get('oai-authenticated-user-email'),db=env.DB;
@@ -59,10 +74,10 @@ async function homeAPI(req,env,url){
  if(action==='place'||action==='remove'){
   const room=HOME_ROOMS.find(x=>x.id===b.room);
   if(!room||!HOME_SLOTS.includes(b.slot))return err('Choose a room and display spot.');
-  if(room.cost>h.points)return err('Earn more memories to unlock this room.',403);
+  if(!homeUnlocked(room,h.points,h.legacy_points))return err('Earn more memories to unlock this room.',403);
   if(action==='place'){
    const item=HOME_ITEMS.find(x=>x.id===b.item);if(!item)return err('Choose a collectible.');
-   if(item.cost>h.points)return err('This collectible is still locked.',403);
+   if(!homeUnlocked(item,h.points,h.legacy_points))return err('This collectible is still locked.',403);
    // Moving an item removes its old position without duplicating it. Last explicit
    // placement wins; two members changing different slots do not overwrite each other.
    await db.batch([
