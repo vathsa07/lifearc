@@ -30,7 +30,7 @@ export function puzzle(day,id){
 }
 export function gridValid(g,givens){if(g.length!==16||g.some((v,i)=>!Number.isInteger(v)||v<1||v>4||(givens[i]&&givens[i]!==v)))return false;for(let i=0;i<4;i++){if(new Set(g.slice(i*4,i*4+4)).size!==4||new Set([g[i],g[i+4],g[i+8],g[i+12]]).size!==4)return false}for(const base of [0,2,8,10])if(new Set([g[base],g[base+1],g[base+4],g[base+5]]).size!==4)return false;return true}
 export const GAMES=[{id:'vibe',name:'Vibe Check',icon:'✳',desc:'Find the connection',color:'lilac'},{id:'grid',name:'Grid Glow',icon:'▦',desc:'Mini number grid',color:'mint'},{id:'chain',name:'Big Brain',icon:'✦',desc:'Crack the pattern',color:'peach'},{id:'metro',name:'Metro Rush',icon:'▰',desc:'Collect tickets and find the shortest route',color:'violet'}];
-export const WIN_TYPES=[['move','🏃','Moved my body'],['learn','📚','Learned something'],['create','🎨','Made something'],['care','🌱','Took care of myself'],['connect','🤝','Showed up for someone'],['focus','🎯','Finished something'],['courage','✨','Did something brave'],['rest','🌙','Rested intentionally']];
+export const WIN_TYPES=[['move','🏃','Moved my body'],['learn','📚','Learned something'],['create','🎨','Made something'],['care','🌱','Took care of myself'],['connect','🤝','Showed up for someone'],['focus','🎯','Finished something'],['career','💼','Made career progress'],['money','💸','Managed my money'],['courage','✨','Did something brave'],['rest','🌙','Rested intentionally']];
 export const REACTIONS=['💜','👏','🔥','🙌','✨'];
 
 // Original 5x5 route challenge. Seeded boards, shortest route measured in steps.

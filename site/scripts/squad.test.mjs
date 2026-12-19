@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from '../dist/server/index.js';
 class D1 {
- constructor(){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');this.db.exec(readFileSync('drizzle/0000_squads.sql','utf8'));this.db.exec(readFileSync('drizzle/0001_daily_wins.sql','utf8'));this.db.exec(readFileSync('drizzle/0002_public_progress.sql','utf8'));this.db.exec(readFileSync('drizzle/0003_squad_adventures.sql','utf8'));this.db.exec(readFileSync('drizzle/0004_squad_homes.sql','utf8'))}
+ constructor(){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');this.db.exec(readFileSync('drizzle/0000_squads.sql','utf8'));this.db.exec(readFileSync('drizzle/0001_daily_wins.sql','utf8'));this.db.exec(readFileSync('drizzle/0002_public_progress.sql','utf8'));this.db.exec(readFileSync('drizzle/0003_squad_adventures.sql','utf8'));this.db.exec(readFileSync('drizzle/0004_squad_homes.sql','utf8'));this.db.exec(readFileSync('drizzle/0005_arc_daily.sql','utf8'))}
  prepare(q){const self=this;return {bind(...a){return {sql:q,args:a,async first(){return self.db.prepare(q).get(...a)||null},async all(){return {results:self.db.prepare(q).all(...a)}},async run(){return {meta:self.db.prepare(q).run(...a)}}}}}}
  async batch(stmts){this.db.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());this.db.exec('COMMIT');return out}catch(e){this.db.exec('ROLLBACK');throw e}}
 }
@@ -228,4 +228,28 @@ test('existing adventures initialize home once and preserve earlier earned point
  assert.equal((await call('alice','/api/home')).data.squad.points,2);
  await call('bob','/api/squads/leave',{});
  assert.equal((await call('alice','/api/home')).data.squad.points,2);
+});
+
+test('Arc 2 daily ledger: authenticated, one win per day, same proof idempotence, privacy, moderation alignment and deletion',async()=>{
+ const db=new D1(),origin='https://test.example',day=new Date(Date.now()+19800000).toISOString().slice(0,10);
+ const objects=new Map(),PHOTOS={put:async(k,b)=>objects.set(k,b),get:async(k)=>objects.has(k)?{body:objects.get(k)}:null,delete:async(k)=>objects.delete(k)};
+ const env={DB:db,PHOTOS,PROGRESS_MODERATOR_EMAIL:'mod@example.invalid'};
+ const call=async(uid,path='/api/arc',b,o=origin)=>{const h=new Headers();if(uid){h.set('oai-authenticated-user-id',uid);h.set('oai-authenticated-user-email',uid+'@example.invalid')}if(b!==undefined){h.set('Origin',o);h.set('Content-Type','application/json')}const r=await worker.fetch(new Request(origin+path,{headers:h,method:b===undefined?'GET':'POST',body:b===undefined?undefined:JSON.stringify(b)}),env);return {status:r.status,data:await r.json()}};
+ const jpg=Buffer.from([255,216,255,...Array(120).fill(42),255,217]).toString('base64');
+ const b={day,category:'learn',image:jpg,honest:true};
+ assert.equal((await call(null)).data.signedIn,false);
+ assert.equal((await call(null,'/api/arc/capture',b)).status,401);
+ assert.equal((await call('a','/api/arc/capture',b,'https://evil.example')).status,403);
+ assert.equal((await call('a','/api/arc/capture',{...b,honest:false})).status,400);
+ assert.equal((await call('a','/api/arc/capture',{...b,day:'2020-01-01'})).status,409);
+ const a=await call('a','/api/arc/capture',b);assert.equal(a.status,200);assert.equal(a.data.wins.length,1);assert.equal(a.data.wins[0].category,'learn');assert.ok(a.data.account);assert.ok(!('digest' in a.data.wins[0]));assert.equal(objects.size,0);
+ assert.equal((await call('a','/api/arc/capture',b)).status,200);
+ assert.equal((await call('a','/api/arc/capture',{...b,category:'move'})).status,409);
+ assert.equal((await call('b')).data.wins.length,0);
+ assert.equal((await call('a','/api/progress/post',{alias:'A player',category:'move',image:jpg,consent:true})).status,409);
+ assert.equal((await call('a','/api/progress/post',{alias:'A player',category:'learn',image:jpg,consent:true})).data.own.status,'pending');
+ assert.equal((await call('a')).data.wins.length,1);assert.equal((await call('a')).data.post.status,'pending');
+ assert.equal((await call('a','/api/arc/clear',{confirm:true})).status,200);
+ assert.equal(db.db.prepare('SELECT count(*) n FROM arc_daily').get().n,0);
+ assert.equal((await call('a')).data.wins.length,1); // pending public post still exists, separately removable
 });

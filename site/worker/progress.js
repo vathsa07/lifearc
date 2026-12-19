@@ -32,6 +32,8 @@ async function progressAPI(req,env,url){
  if(action==='post'){
   if(!adminEmail)return err('Photo submission opens when a moderator is configured.',503);
   if(b.consent!==true||!WIN_CATEGORIES.includes(b.category)||!validLabel(b.alias,22))return err('Choose a safe win, nickname, and confirm public-sharing consent.');
+  const captured=await one(db,'SELECT category FROM arc_daily WHERE uid=? AND day=?',uid,day);
+  if(captured&&captured.category!==b.category)return err('Use the category of today’s clocked win.',409);
   const bytes=imageBytes(b.image);if(!bytes||bytes.length>270000)return err('Choose a compressed JPEG photo.');
   const pending=await one(db,"SELECT count(*) AS n FROM progress_photos WHERE status IN ('pending','uploading')");
   if(pending.n>=100)return err('Review queue is full. Try again later.',429);

@@ -135,7 +135,7 @@ async function squadAPI(req,db,url){
  return err('Not found.',404);
 }
 // Daily wins share only a pre-approved category; photos never reach the server.
-const WIN_CATEGORIES=['move','learn','create','care','connect','focus','courage','rest'];
+const WIN_CATEGORIES=['move','learn','create','care','connect','focus','courage','rest','career','money'];
 const WIN_REACTIONS=['💜','👏','🔥','🙌','✨'];
 const indiaDay=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
 async function winsAPI(req,db,url){
@@ -157,6 +157,8 @@ async function winsAPI(req,db,url){
  if(!m)return err('Join a squad first.',403);
  if(action==='post'){
   if(Object.keys(b).length!==1||!WIN_CATEGORIES.includes(b.category))return err('Choose a preset win category only.');
+  const captured=await one(db,'SELECT category FROM arc_daily WHERE uid=? AND day=?',uid,day);
+  if(captured&&captured.category!==b.category)return err('Use the category of today’s clocked win.',409);
   const r=await run(db,'INSERT OR IGNORE INTO daily_wins(id,uid,squad,day,category,created) SELECT ?,uid,squad,?,?,? FROM squad_members WHERE uid=? AND squad=?',random(),day,b.category,Date.now(),uid,m.squad);
   if(!changed(r))return err('You already shared a win today, or your squad changed.',409);
  }else if(action==='react'){
@@ -171,6 +173,7 @@ async function winsAPI(req,db,url){
 export default {async fetch(req,env){
  try{
  const url=new URL(req.url);
+ if(url.pathname==='/api/arc'||url.pathname.startsWith('/api/arc/'))return await arcAPI(req,env,url);
  if(url.pathname==='/api/home'||url.pathname.startsWith('/api/home/'))return await homeAPI(req,env,url);
  if(url.pathname==='/api/adventures'||url.pathname.startsWith('/api/adventures/'))return await adventuresAPI(req,env,url);
  if(url.pathname==='/api/progress'||url.pathname.startsWith('/api/progress/'))return await progressAPI(req,env,url);
