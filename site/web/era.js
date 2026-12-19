@@ -1,0 +1,47 @@
+// Original social play content. All responses are fictional and private by default.
+export const ERAS=[
+ {id:'main',name:'Main character era',icon:'✦',line:'Your story, your pace.',color:'#d7b7ff'},
+ {id:'independent',name:'Independent era',icon:'✧',line:'Building a life on your terms.',color:'#ffc3d5'},
+ {id:'soft',name:'Peaceful era',icon:'☾',line:'Soft days count, too.',color:'#c1d7fa'},
+ {id:'career',name:'Career era',icon:'↗',line:'Big dreams, tiny steps.',color:'#ffe1a5'},
+ {id:'creative',name:'Creative era',icon:'❋',line:'Make a little magic.',color:'#e8b6fe'},
+ {id:'social',name:'Social era',icon:'♡',line:'Good people, better memories.',color:'#c3efd9'}
+];
+export const FITS=[{id:'iris',name:'Lilac Club',desc:'Varsity luxe',x:0,color:'#cab0ff'},{id:'ember',name:'Cherry Rush',desc:'Statement streetwear',x:50,color:'#ef6b85'},{id:'jade',name:'Matcha Mode',desc:'Quiet cool',x:100,color:'#b9d8ae'}];
+export const CLOCK=[
+ {q:'Your friend cancels plans last minute, again. What’s your move?',a:['Check in, then set a boundary','Make my own plans','Ask what’s really going on','Take some space'],r:['Clear boundaries can preserve a friendship without sacrificing your time.','Choosing a good day for yourself is a win.','Curiosity can reveal a situation you didn’t know about.','Space can help you decide what feels right.']},
+ {q:'Someone takes credit for your idea in a group project. Clock it. What now?',a:['Calmly clarify my contribution','Speak to them privately','Document the work and ask for support','Choose my moment to respond'],r:['Giving yourself credit is fair and direct.','A private conversation can resolve a misunderstanding.','A clear record helps you advocate for yourself.','Timing can make a tough conversation easier.']},
+ {q:'Your squad wants a pricey brunch. Your budget says absolutely not.',a:['Suggest a low-cost plan','Tell them I’m sitting this one out','Be honest about my budget','Plan something free for later'],r:['Good company doesn’t need an expensive setting.','You can decline without apologising for your priorities.','Honesty about money can make plans fairer.','You’re making space for future connection.']},
+ {q:'Your friend gets a dream opportunity you wanted too. How do you handle it?',a:['Celebrate them and feel my feelings','Ask what I can learn','Take a quiet moment first','Share both excitement and disappointment'],r:['Two feelings can coexist: celebration and disappointment.','Their journey can offer insight without defining yours.','Giving yourself space is valid.','Honest friendships can hold complicated emotions.']},
+ {q:'A group chat is turning into gossip about someone who isn’t there.',a:['Change the topic','Say I’m not comfortable','Mute the chat for a while','Check whether the story is fair'],r:['Redirecting can keep the group fun without escalating harm.','A brief boundary can change the tone.','Leaving an uncomfortable conversation is an option.','Pause before repeating something about another person.']},
+ {q:'A date suggests checking each other’s phones to prove trust.',a:['Say privacy matters to me','Talk about what trust means','Decline and rethink compatibility','Ask to slow things down'],r:['Personal privacy deserves respect even in a close relationship.','A direct conversation may address the underlying worry.','You are allowed to decide what works for you.','Taking time is a valid way to establish boundaries.']},
+ {q:'Someone says your ambition is “too much”. The audacity. What do you do?',a:['Keep pursuing what matters to me','Ask why they think that','Set a boundary and move on','Talk to someone who gets it'],r:['Your goals do not need everybody’s approval.','Questions can uncover assumptions.','You don’t owe every opinion your attention.','Supportive people can help you feel understood.']},
+ {q:'It’s a Saturday and your energy is at 2%. The group wants a whole day out.',a:['Pick a shorter hangout','Choose a rest day','Invite them to a low-key call','Say yes only if I feel up to it'],r:['A smaller plan can still create a great memory.','Rest is not failure.','Connection can be gentle and accessible.','Honour how you actually feel.']},
+ {q:'You and your friend disagree on a big social issue. What’s the move?',a:['Listen and explain my view','Agree to pause the debate','Ask a genuine question','Set a respectful boundary'],r:['Discussion can be thoughtful without needing a winner.','Taking a pause can prevent escalation.','Good questions can open a conversation.','You can decide which debates you want to have.']},
+ {q:'You’re the only one in your circle who wants to try something new.',a:['Try it on my own','Invite a friend, no pressure','Find a new group for it','Start with a tiny version'],r:['Doing something solo can be freeing.','Invitations work best without obligation.','Different interests can lead to new friendships.','A small first attempt can make an unfamiliar idea approachable.']},
+ {q:'A colleague keeps interrupting you in meetings. You’ve had enough.',a:['Ask to finish my thought','Talk privately afterwards','Ask a teammate to help share the floor','Write my idea down and follow up'],r:['A simple interruption boundary can restore the floor.','A private conversation can reset expectations.','Allies can make participation more equitable.','A written follow-up helps your contribution be heard.']},
+ {q:'Your friend posts a photo of you that you didn’t approve.',a:['Ask them to take it down','Explain why it bothers me','Set a clear rule for future photos','Have a calm private chat'],r:['You can ask for your image to be removed.','Sharing your reason can help a friend understand.','Consent matters before posting someone else.','A private conversation can be a useful first step.']}
+];
+export const PARTY=[
+ 'Everyone describes their current era using exactly three words. Most unexpected answer wins the round.',
+ 'What is your oddly specific green flag? Everyone answers at once.',
+ 'Invent a fake luxury brand for a very ordinary object. Pitch it in 15 seconds.',
+ 'Name a fictional character you would trust with your diary. Defend your choice.',
+ 'Pick three emojis that describe your week. Everyone else guesses the story.',
+ 'What is one tiny thing that makes your entire day better?',
+ 'You’re launching a reality show about your friend group. What’s the title?',
+ 'Everyone invents a dramatic excuse for being five minutes late. Most theatrical wins.',
+ 'Describe your dream weekend without saying a place or mentioning money.',
+ 'Choose a song to soundtrack your current life chapter and explain why.',
+ 'Give yourself a ridiculous superhero power based on your everyday life.',
+ 'Name one thing you admire about a friend; no tagging or posting required.'
+];
+export const TWISTS=[
+ {title:'The mystery door',q:'You find a glowing door in a virtual city. A note says: “Take only what you need.”',a:['Open it','Read the note carefully','Look around first'],r:['Inside is a rooftop garden. You find a quiet spot with an incredible city view.','You find a hidden map drawn on the back of the note. It leads to a tiny bookshop.','A street musician points you toward a secret café with a puzzle on the menu.']},
+ {title:'The midnight train',q:'A fictional late-night train offers three destinations. Which ticket do you choose?',a:['The Neon District','The Moonlit Coast','The Library of Lost Ideas'],r:['Every billboard reveals a silly riddle. You solve one and discover a secret arcade.','You find a beach picnic prepared by fictional travellers. They invite you to share a story.','You find a notebook full of abandoned inventions. Your favourite becomes a new creative prompt.']},
+ {title:'The rooftop invitation',q:'A sealed invitation brings you to a private rooftop party in a fictional city. Three corners catch your eye.',a:['Karaoke booth','Puzzle table','Art studio'],r:['You take the stage for a virtual performance. The crowd sings along.','You solve a word game with a stranger and discover a hidden room.','Your quick sketch becomes the unofficial party poster.']},
+ {title:'Lost and found',q:'A futuristic market has a stall selling imaginary memories. You have one token.',a:['A memory from tomorrow','A stranger’s happy moment','A completely random memory'],r:['You glimpse yourself starting a project you always wanted to try. What would it be?','You see a group of friends laughing over a tiny mistake. Which memory of your own makes you smile?','You find a scene of somebody dancing in the rain. Give this moment a movie title.']},
+ {title:'The tiny planet',q:'You are invited to build one corner of a tiny fictional planet. What do you create?',a:['An art district','A free community garden','A secret observatory'],r:['The art district becomes a space for new ideas. Name its first exhibit.','Residents build a beautiful shared resting place. What would you plant?','The observatory reveals a new constellation. Invent its name.']}
+];
+export function dailyIndex(key,length){const d=Math.floor(Date.parse(key+'T00:00:00Z')/86400000);return Number.isFinite(d)?((d%length)+length)%length:0}
+export function cleanPlay(raw){const p=raw&&typeof raw==='object'?raw:{};return {era:ERAS.some(x=>x.id===p.era)?p.era:'main',votes:p.votes&&typeof p.votes==='object'?Object.fromEntries(Object.entries(p.votes).filter(([k,v])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&Number.isInteger(v)&&v>=0&&v<4).slice(-120)):{},games:Number.isSafeInteger(p.games)?Math.max(0,p.games):0}}

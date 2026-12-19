@@ -1,0 +1,54 @@
+#life-live-dialog{width:min(560px,calc(100% - 24px));max-height:min(89dvh,820px);padding:0;border:1px solid #39414f;border-radius:19px;background:#1c202a;color:#f4f4f5;overflow:hidden;box-shadow:0 28px 90px #0009}
+#life-live-dialog::backdrop{background:#080a0ed9;backdrop-filter:blur(5px)}
+#life-live-dialog[open]{display:flex;flex-direction:column}
+#life-live-dialog .lt-content{overflow:auto;padding:16px;display:grid;gap:14px}
+.live-intro,.live-battle{text-align:center;display:grid;gap:12px;background:radial-gradient(ellipse at top,#3c2d28,#202530 65%);border:1px solid #5a473d;padding:20px 14px;border-radius:16px}
+.live-intro h3,.live-battle h3{margin:0;font-size:20px}
+.live-intro p,.live-battle p{margin:0;color:#c6c9d3;font-size:14px;line-height:1.5}
+.live-versus{display:flex;align-items:center;justify-content:center;gap:18px;font-size:44px}
+.live-versus b,.live-vs{font-size:15px;color:#ffcc90;letter-spacing:.08em}
+.live-steps{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#ddd}
+.live-steps span{border-radius:8px;padding:7px 9px;background:#151821}
+.live-link{display:block;text-align:center;text-decoration:none}
+.live-battle-label{font-size:12px;font-weight:800;color:#ffc58e;letter-spacing:.13em}
+.live-scoreboard{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);align-items:center;gap:8px}
+.live-scoreboard>div{display:grid;justify-items:center;gap:5px;min-width:0}
+.live-scoreboard strong{overflow-wrap:anywhere;font-size:15px}
+.live-scoreboard b{font-size:44px;color:#ffbf84;line-height:1.1}
+.live-scoreboard small{color:#aeb7ca}
+.live-scoreboard .lt-meter{width:100%}
+.live-emblem{display:grid;place-items:center;width:58px;height:58px;background:#493328;border:1px solid #b57e57;border-radius:16px;font-size:32px}
+.live-emblem.rival{background:#203b4d;border-color:#5c9fc1}
+.live-squad h3{margin:0}
+.live-avatars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:15px 0 4px}
+.live-avatars>div{display:grid;justify-items:center;align-content:start;gap:5px;text-align:center;min-width:0}
+.live-avatars .lt-avatar{background:#3f3445;color:#ffb87e;min-width:40px;width:44px;height:44px}
+.live-avatars .live-empty{border:1px dashed #827b84;background:none;color:#a9acb7}
+.live-avatars strong{font-size:12px;overflow-wrap:anywhere}
+.live-avatars small{font-size:11px;color:#b9bdca}
+.live-invite{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;background:#151922;border:1px solid #464955;border-radius:12px;margin-top:14px}
+.live-invite>div{display:grid;gap:4px;min-width:0}
+.live-invite small{color:#b3b9c5;font-size:12px}
+.live-invite strong{letter-spacing:.1em;font-size:15px;overflow-wrap:anywhere}
+.live-quests{display:grid;gap:8px}
+.live-quest{display:flex;align-items:center;gap:10px;background:#242936;border:1px solid #3e4655;padding:10px;border-radius:12px;min-width:0}
+.live-quest>div{flex:1;display:grid;gap:5px;min-width:0}
+.live-quest small{font-size:12px;color:#b4bac6}
+.live-quest b{font-size:14px}
+.live-quest .lt-button{padding:9px 12px;flex-shrink:0}
+.live-done{font-size:12px;color:#9bddb5;font-weight:600;flex-shrink:0}
+.live-cheers{display:flex;flex-wrap:wrap;gap:7px}
+.live-cheers button{font-size:12px;min-height:40px;padding:7px 10px}
+.live-details{font-size:14px;background:#242936;padding:12px;border-radius:12px}
+.live-details summary{cursor:pointer}
+.live-details p{line-height:1.5;color:#c6c9d3}
+.live-notice{margin:0;padding:11px;background:#40392b;border:1px solid #9a8256;border-radius:10px;color:#ffe0a1;font-size:13px}
+.live-proof{display:grid;gap:10px}
+.live-proof h3,.live-proof p{margin:0}
+.live-proof p{line-height:1.5;color:#c6c9d3}
+#life-live-dialog .lt-form input:not([type=checkbox]){width:100%;padding:11px;border-radius:9px;border:1px solid #465064;background:#171b23;color:#f2f4f6;font-size:16px}
+.live-check{display:flex!important;align-items:center;gap:9px}
+.live-check input{width:18px;height:18px;accent-color:#ffb373}
+@media(max-width:480px){#life-live-dialog{width:calc(100% - 12px);max-height:92dvh}#life-live-dialog .lt-content{padding:12px}.live-scoreboard b{font-size:34px}.live-avatars .lt-avatar{width:39px;height:39px}.live-battle{padding:14px 10px}.live-quest{gap:7px;padding:8px}.live-quest .lt-button{padding:8px 9px}}
+
+#life-live-dialog .lt-button{background:#ffbb7b;color:#211811;min-height:42px} #life-live-dialog .lt-close{flex-shrink:0} #life-live-dialog .lt-header small{color:#ffc58e} #life-live-dialog .live-battle h3,#life-live-dialog .live-intro h3{font-size:20px} #life-live-dialog .lt-note{font-size:13px} #life-live-dialog .lt-button.live-link{padding:13px;display:block;text-align:center} #life-live-dialog .lt-avatar.live-empty{background:none}

@@ -32,4 +32,4 @@ Five unit tests cover progression, duplicate rewards, quarterly rewards, limited
 At mobile and desktop widths: onboard, accept a quest, start and pause a timer, complete it, refresh, confirm XP is preserved and the quest cannot be repeated, swap a quest without penalty, reveal a side quest, finish it and see its reward in Hero, create a local guild draft, add/remove a journal entry, visit seasonal preview, change preferences and delete local data. Check keyboard navigation, screen-reader labelling, text wrapping and the offline experience.
 
 ## Architecture
-See ARCHITECTURE.md for researched reference products and proposed backend boundaries. All names, character art, UI and code in this project are original; no third-party game assets are used.
+See ARCHITECTURE.md for researched reference products and proposed backend boundaries. All names, character art, UI and code in this project are original; no third-party game assets are used.\n\n## Current hosted app\n\nThe latest hosted LifeArc source and build instructions are in [site/](site/README.md). Root files preserve the original v0.1 prototype.\n

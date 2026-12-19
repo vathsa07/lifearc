@@ -1,0 +1,10 @@
+{
+  "name": "lifearc-squads",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node --test scripts/*.test.mjs",
+    "dev": "node scripts/dev.mjs"
+  }
+}
