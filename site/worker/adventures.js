@@ -47,8 +47,8 @@ async function adventuresAPI(req,env,url){
    const bytes=imageBytes(b.image);if(!bytes||bytes.length>270000)return err('Choose a valid photo as proof.');
    digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
   }
-  const r=await run(db,'INSERT OR IGNORE INTO adventure_checkins(id,uid,squad,day,mood,digest,photo_id,created) SELECT ?,uid,squad,?,?,?,?,? FROM squad_members WHERE uid=? AND squad=?',random(),day,b.mood,digest,photoId,Date.now(),uid,m.squad);
-  if(!changed(r))return err('You already checked in today, reused a proof image, or your squad changed.',409);
+  const awarded=await creditCheckin(db,uid,m.squad,day,random(),b.mood,digest,photoId);
+  if(!awarded)return err('You already checked in today, reused a proof image, or your squad changed.',409);
  }else if(action==='react'){
   if(typeof b.id!=='string'||!/^[a-f0-9]{32}$/.test(b.id)||!(b.emoji===null||ADVENTURE_REACTIONS.includes(b.emoji)))return err('Choose a positive reaction.');
   const p=await one(db,'SELECT c.id FROM adventure_checkins c JOIN squad_members sm ON sm.uid=c.uid AND sm.squad=c.squad WHERE c.id=? AND c.squad=? AND c.uid<>? AND c.deleted=0 AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=c.uid)',b.id,m.squad,uid);

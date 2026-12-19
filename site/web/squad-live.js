@@ -77,7 +77,7 @@ function mount(){
  if(act==='back'){proofQuest=null;render()}
  if(act==='cheer')update('cheer',{phrase:b.dataset.phrase});
  if(act==='copy'){try{await navigator.clipboard.writeText(data.squad.invite);notice='Invite code copied.'}catch{notice='Copy the code manually.'}render()}
- if(act==='leave'&&confirm('Leave this squad and delete your shared proof records and messages?'))update('leave',{});
+ if(act==='leave'&&confirm('Leave this squad? Your shared proof records, memories and personal nook are removed. The home remains for your friends; if nobody remains, the home is deleted.'))update('leave',{});
  });
  dialog.addEventListener('submit',async ev=>{
  const form=ev.target.closest('[data-live-form]');if(!form)return;ev.preventDefault();if(busy)return;

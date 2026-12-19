@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from '../dist/server/index.js';
 class D1 {
- constructor(){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');this.db.exec(readFileSync('drizzle/0000_squads.sql','utf8'));this.db.exec(readFileSync('drizzle/0001_daily_wins.sql','utf8'));this.db.exec(readFileSync('drizzle/0002_public_progress.sql','utf8'));this.db.exec(readFileSync('drizzle/0003_squad_adventures.sql','utf8'))}
+ constructor(){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');this.db.exec(readFileSync('drizzle/0000_squads.sql','utf8'));this.db.exec(readFileSync('drizzle/0001_daily_wins.sql','utf8'));this.db.exec(readFileSync('drizzle/0002_public_progress.sql','utf8'));this.db.exec(readFileSync('drizzle/0003_squad_adventures.sql','utf8'));this.db.exec(readFileSync('drizzle/0004_squad_homes.sql','utf8'))}
  prepare(q){const self=this;return {bind(...a){return {sql:q,args:a,async first(){return self.db.prepare(q).get(...a)||null},async all(){return {results:self.db.prepare(q).all(...a)}},async run(){return {meta:self.db.prepare(q).run(...a)}}}}}}
  async batch(stmts){this.db.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());this.db.exec('COMMIT');return out}catch(e){this.db.exec('ROLLBACK');throw e}}
 }
@@ -155,4 +155,77 @@ test('shared adventures: real check-ins, private proof, approved photo, cheers, 
  await call('bob','/api/squads/leave',{});
  assert.equal((await get('alice')).data.squad.story.total,0);
  assert.equal((await get('bob')).data.squad,null);
+});
+test('shared homes: durable unlocks, décor movement, personal nooks and approved memory wall',async()=>{
+ const db=new D1(),env={DB:db};
+ const call=async(uid,path,body,site=origin)=>{const headers=new Headers();if(uid){headers.set('oai-authenticated-user-id',uid);headers.set('oai-authenticated-user-email',uid+'@example.invalid')}if(body!==undefined){headers.set('Origin',site);headers.set('Content-Type','application/json')}const r=await worker.fetch(new Request(origin+path,{headers,method:body===undefined?'GET':'POST',body:body===undefined?undefined:JSON.stringify(body)}),env);return {status:r.status,data:await r.json()}};
+ const get=u=>call(u,'/api/home'),post=(u,p,b)=>call(u,'/api/home/'+p,b);
+ const jpg=n=>Buffer.from([255,216,255,...Array(120).fill(n),255,217]).toString('base64');
+ assert.equal((await get(null)).data.signedIn,false);
+ assert.equal((await post(null,'place',{room:'penthouse',slot:0,item:'sofa'})).status,401);
+ assert.equal((await get('outside')).data.squad,null);
+ assert.equal((await post('outside','nook',{theme:'lilac',model:'female',fit:'iris'})).status,403);
+ const a=(await call('alice','/api/squads/create',{alias:'Alice',name:'Arc Angels'})).data;
+ await call('bob','/api/squads/join',{alias:'Bob',code:a.squad.invite});
+ await call('carol','/api/squads/join',{alias:'Carol',code:a.squad.invite});
+ await call('dave','/api/squads/create',{alias:'Dave',name:'Other Squad'});
+ let h=(await get('alice')).data.squad;assert.equal(h.points,0);assert.deepEqual(h.furniture,[{room:'penthouse',slot:0,item:'sofa'}]);
+ const day=(await call('alice','/api/adventures')).data.day;
+ const check=(u,image,mood='proud')=>call(u,'/api/adventures/checkin',{day,mood,honest:true,image});
+ assert.equal((await post('alice','place',{room:'lounge',slot:0,item:'sofa'})).status,403);
+ assert.equal((await post('alice','place',{room:'penthouse',slot:1,item:'lamp'})).status,403);
+ assert.equal((await call('alice','/api/home/place',{room:'penthouse',slot:0,item:'sofa'},'https://evil.example')).status,403);
+ assert.equal((await check('alice',jpg(1))).status,200);
+ assert.equal((await check('alice',jpg(2))).status,409);
+ assert.equal((await get('bob')).data.squad.points,1);
+ const photo='f'.repeat(32);
+ db.db.prepare("INSERT INTO progress_photos(id,uid,day,alias,category,status,created) VALUES(?,?,?,?,?,'pending',?)").run(photo,'bob',day,'Bob','create',Date.now());
+ assert.equal((await call('bob','/api/adventures/checkin',{day,mood:'fun',honest:true,photoId:photo,sharePhoto:true})).status,200);
+ assert.equal((await get('alice')).data.squad.points,2);
+ assert.equal((await get('alice')).data.squad.memories.find(x=>x.alias==='Bob').photoId,null);
+ db.db.prepare("UPDATE progress_photos SET status='approved' WHERE id=?").run(photo);
+ assert.equal((await get('alice')).data.squad.memories.find(x=>x.alias==='Bob').photoId,photo);
+ assert.equal((await post('bob','place',{room:'penthouse',slot:1,item:'lamp'})).status,200);
+ assert.equal((await get('alice')).data.squad.furniture.find(x=>x.item==='lamp').slot,1);
+ assert.equal((await check('carol',jpg(3))).status,200);
+ assert.equal((await get('alice')).data.squad.points,3);
+ assert.equal((await post('alice','place',{room:'lounge',slot:2,item:'lamp'})).status,200);
+ h=(await get('bob')).data.squad;assert.deepEqual(h.furniture.filter(x=>x.item==='lamp'),[{room:'lounge',slot:2,item:'lamp'}]);
+ assert.equal((await post('bob','remove',{room:'lounge',slot:2})).status,200);
+ assert.equal((await get('alice')).data.squad.furniture.some(x=>x.item==='lamp'),false);
+ assert.equal((await post('bob','place',{room:'penthouse',slot:7,item:'lamp'})).status,400);
+ assert.equal((await post('bob','place',{room:'penthouse',slot:1,item:'unknown'})).status,400);
+ assert.equal((await post('bob','nook',{theme:'arbitrary',model:'male',fit:'jade'})).status,400);
+ assert.equal((await post('bob','nook',{theme:'jade',model:'male',fit:'jade',uid:'alice'})).status,200);
+ const residents=(await get('alice')).data.squad.members;
+ assert.equal(residents.find(x=>x.alias==='Bob').model,'male');assert.equal(residents.find(x=>x.alias==='Alice').model,null);
+ assert.equal('uid' in residents[0],false);
+ assert.equal((await get('dave')).data.squad.points,0);
+ assert.equal((await get('dave')).data.squad.memories.length,0);
+ assert.equal((await post('dave','place',{room:'lounge',slot:2,item:'lamp',squad:a.squad.invite})).status,403);
+ const aliceMemory=(await get('alice')).data.squad.memories.find(x=>x.alias==='Alice');
+ assert.equal((await call('alice','/api/adventures/remove',{id:aliceMemory.id})).status,200);
+ assert.equal((await get('alice')).data.squad.points,3);
+ assert.equal((await get('alice')).data.squad.memories.some(x=>x.alias==='Alice'),false);
+ await call('bob','/api/squads/leave',{});
+ assert.equal((await get('bob')).data.squad,null);
+ h=(await get('alice')).data.squad;assert.equal(h.points,3);assert.equal(h.memories.some(x=>x.alias==='Bob'),false);assert.equal(h.members.some(x=>x.alias==='Bob'),false);
+ await call('bob','/api/squads/join',{alias:'Bob',code:a.squad.invite});
+ assert.equal((await check('bob',jpg(4))).status,200);
+ h=(await get('alice')).data.squad;assert.equal(h.points,3);assert.equal(h.members.find(x=>x.alias==='Bob').model,null);
+ db.db.prepare('INSERT INTO progress_bans(uid,created) VALUES(?,?)').run('bob',Date.now());
+ assert.equal((await get('bob')).status,403);assert.equal((await get('alice')).data.squad.members.some(x=>x.alias==='Bob'),false);
+});
+test('existing adventures initialize home once and preserve earlier earned points after leave',async()=>{
+ const db=new D1();const call=async(uid,path,body)=>{const headers=new Headers({'oai-authenticated-user-id':uid,'oai-authenticated-user-email':uid+'@example.invalid'});if(body!==undefined){headers.set('Origin',origin);headers.set('Content-Type','application/json')}const r=await worker.fetch(new Request(origin+path,{headers,method:body===undefined?'GET':'POST',body:body===undefined?undefined:JSON.stringify(body)}),{DB:db});return {status:r.status,data:await r.json()}};
+ const a=(await call('alice','/api/squads/create',{name:'Legacy Crew',alias:'Alice'})).data;
+ await call('bob','/api/squads/join',{alias:'Bob',code:a.squad.invite});
+ const squad=db.db.prepare('SELECT squad FROM squad_members WHERE uid=?').get('alice').squad;
+ const d=(await call('alice','/api/adventures')).data.day;
+ db.db.prepare('INSERT INTO adventure_checkins(id,uid,squad,day,mood,digest,created) VALUES(?,?,?,?,?,?,?)').run('2'.repeat(32),'alice',squad,d,'proud','legacy1',Date.now());
+ db.db.prepare('INSERT INTO adventure_checkins(id,uid,squad,day,mood,digest,created) VALUES(?,?,?,?,?,?,?)').run('3'.repeat(32),'bob',squad,d,'fun','legacy2',Date.now());
+ assert.equal((await call('alice','/api/home')).data.squad.points,2);
+ assert.equal((await call('alice','/api/home')).data.squad.points,2);
+ await call('bob','/api/squads/leave',{});
+ assert.equal((await call('alice','/api/home')).data.squad.points,2);
 });

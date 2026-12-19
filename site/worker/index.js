@@ -35,10 +35,12 @@ async function snapshot(db,uid){
 }
 async function leave(db,m,uid){
  const s=m.squad;
+ await ensureHome(db,s);
  // Remove this player's shared records; captain passes to oldest remaining member.
  await db.batch([
   stmt(db,'UPDATE daily_wins SET deleted=1 WHERE uid=? AND squad=?',uid,s),
   stmt(db,'DELETE FROM daily_win_reactions WHERE uid=? AND post IN (SELECT id FROM daily_wins WHERE squad=?)',uid,s),
+  stmt(db,'DELETE FROM home_nooks WHERE squad=? AND uid=?',s,uid),
   stmt(db,'DELETE FROM adventure_reactions WHERE uid=? AND post IN (SELECT id FROM adventure_checkins WHERE squad=?)',uid,s),
   stmt(db,'DELETE FROM adventure_checkins WHERE uid=? AND squad=?',uid,s),
   stmt(db,'DELETE FROM squad_cheers WHERE uid=? AND squad=?',uid,s),
@@ -169,6 +171,7 @@ async function winsAPI(req,db,url){
 export default {async fetch(req,env){
  try{
  const url=new URL(req.url);
+ if(url.pathname==='/api/home'||url.pathname.startsWith('/api/home/'))return await homeAPI(req,env,url);
  if(url.pathname==='/api/adventures'||url.pathname.startsWith('/api/adventures/'))return await adventuresAPI(req,env,url);
  if(url.pathname==='/api/progress'||url.pathname.startsWith('/api/progress/'))return await progressAPI(req,env,url);
  if(url.pathname==='/api/wins'||url.pathname.startsWith('/api/wins/'))return await winsAPI(req,env.DB,url);
