@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from '../dist/server/index.js';
 class D1 {
- constructor(phase2=true){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');this.db.exec(readFileSync('drizzle/0000_squads.sql','utf8'));this.db.exec(readFileSync('drizzle/0001_daily_wins.sql','utf8'));this.db.exec(readFileSync('drizzle/0002_public_progress.sql','utf8'));this.db.exec(readFileSync('drizzle/0003_squad_adventures.sql','utf8'));this.db.exec(readFileSync('drizzle/0004_squad_homes.sql','utf8'));this.db.exec(readFileSync('drizzle/0005_arc_daily.sql','utf8'));if(phase2)this.db.exec(readFileSync('drizzle/0006_arc_social.sql','utf8'))}
+ constructor(phase2=true){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');this.db.exec(readFileSync('drizzle/0000_squads.sql','utf8'));this.db.exec(readFileSync('drizzle/0001_daily_wins.sql','utf8'));this.db.exec(readFileSync('drizzle/0002_public_progress.sql','utf8'));this.db.exec(readFileSync('drizzle/0003_squad_adventures.sql','utf8'));this.db.exec(readFileSync('drizzle/0004_squad_homes.sql','utf8'));this.db.exec(readFileSync('drizzle/0005_arc_daily.sql','utf8'));if(phase2){this.db.exec(readFileSync('drizzle/0006_arc_social.sql','utf8'));this.db.exec(readFileSync('drizzle/0007_arc_world.sql','utf8'))}}
  prepare(q){const self=this;return {bind(...a){return {sql:q,args:a,async first(){return self.db.prepare(q).get(...a)||null},async all(){return {results:self.db.prepare(q).all(...a)}},async run(){return {meta:self.db.prepare(q).run(...a)}}}}}}
  async batch(stmts){this.db.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());this.db.exec('COMMIT');return out}catch(e){this.db.exec('ROLLBACK');throw e}}
 }
@@ -280,7 +280,7 @@ test('Phase 2: account settings, shared credit, blocks, invite rotation and retr
  assert.equal((await call('alice','/api/arc/decor',{revision:0,layout:{penthouse:['sofa','sofa',null]}})).status,400);
  assert.equal((await call('alice','/api/arc/decor',{revision:0,layout:{penthouse:[null,'sofa',null]}})).status,200);
  assert.equal((await call('alice','/api/arc/decor',{revision:0,layout:{penthouse:['sofa',null,null]}})).status,409);
- assert.deepEqual((await call('alice','/api/arc')).data.decor,{revision:1,layout:{penthouse:[null,'sofa',null]}});
+ assert.deepEqual((await call('alice','/api/arc')).data.decor,{revision:1,layout:{penthouse:[null,'sofa',null]},styles:{}});
  const day=(await call('alice','/api/arc')).data.day;
  const jpg=n=>Buffer.from([255,216,255,...Array(120).fill(n),255,217]).toString('base64');
  assert.equal((await call('alice','/api/arc/capture',{day,category:'learn',image:jpg(1),honest:true})).status,200);
@@ -331,6 +331,7 @@ test('Phase 2 migration retains old room and collectible unlocks; public feed cu
  db.db.prepare('INSERT INTO squad_homes(squad,points,created) VALUES(?,?,?)').run('crew',12,1);
  db.db.prepare('INSERT INTO home_furniture(squad,room,slot,item) VALUES(?,?,?,?)').run('crew','rooftop',0,'frame');
  db.db.exec(readFileSync('drizzle/0006_arc_social.sql','utf8'));
+ db.db.exec(readFileSync('drizzle/0007_arc_world.sql','utf8'));
  const env={DB:db,PHOTOS:{},PROGRESS_MODERATOR_EMAIL:'mod@example.invalid'};
  const call=async(path,body)=>{const h=new Headers({'oai-authenticated-user-id':'alice','oai-authenticated-user-email':'alice@example.invalid'});if(body!==undefined){h.set('Origin',origin);h.set('Content-Type','application/json')}const r=await worker.fetch(new Request(origin+path,{headers:h,method:body===undefined?'GET':'POST',body:body===undefined?undefined:JSON.stringify(body)}),env);return {status:r.status,data:await r.json()}};
  const home=(await call('/api/home')).data.squad;
@@ -341,4 +342,52 @@ test('Phase 2 migration retains old room and collectible unlocks; public feed cu
  let r=(await call('/api/progress')).data;assert.equal(r.feed.length,12);const all=[...r.feed];
  while(r.next){r=(await call('/api/progress?before='+encodeURIComponent(r.next))).data;all.push(...r.feed)}
  assert.equal(all.length,25);assert.equal(new Set(all.map(x=>x.id)).size,25);
+});
+
+test('Phase 3: enforce couture, wearable keepsake and lighting unlocks; preserve room revisions and crew badge',async()=>{
+ const db=new D1(),env={DB:db},origin='https://test.example';
+ const now=Date.now;Date.now=()=>Date.parse('2026-12-16T10:00:00Z');
+ try{
+ const call=async(uid,path,body)=>{const h=new Headers();if(uid){h.set('oai-authenticated-user-id',uid);h.set('oai-authenticated-user-email',uid+'@example.invalid')}if(body!==undefined){h.set('Origin',origin);h.set('Content-Type','application/json')}const r=await worker.fetch(new Request(origin+path,{headers:h,method:body===undefined?'GET':'POST',body:body===undefined?undefined:JSON.stringify(body)}),env);return {status:r.status,data:await r.json()}};
+ const profile={alias:'Alice',model:'female',fit:'moonlight',era:'main',reminder:''};
+ assert.equal((await call('alice','/api/arc/profile',profile)).status,403);
+ assert.equal((await call('alice','/api/arc/badge',{key:'2026-Q4'})).status,403);
+ assert.equal((await call('alice','/api/arc/decor',{revision:0,layout:{penthouse:['sofa',null,null]},styles:{penthouse:'noir'}})).status,403);
+ const ins=db.db.prepare('INSERT INTO arc_daily(uid,day,category,digest,created) VALUES(?,?,?,?,?)');
+ for(let i=1;i<=7;i++)ins.run('alice','2026-12-'+String(i).padStart(2,'0'),'learn','digest'+i,Date.now());
+ assert.equal((await call('alice','/api/arc/profile',profile)).status,200);
+ assert.equal((await call('alice','/api/arc/profile',{...profile,fit:'afterhours'})).status,403);
+ assert.equal((await call('bob','/api/arc/profile',{...profile,alias:'Bob'})).status,403);
+ assert.equal((await call('alice','/api/arc/badge',{key:'2026-Q3'})).status,403);
+ assert.equal((await call('alice','/api/arc/badge',{key:'2026-Q4'})).data.badge,'2026-Q4');
+ assert.equal((await call('bob','/api/arc')).data.badge,'');
+ assert.equal((await call('alice','/api/arc/badge',{key:''})).data.badge,'');
+ assert.equal((await call('alice','/api/arc/badge',{key:'2026-Q4'})).status,200);
+ assert.equal((await call('alice','/api/arc/decor',{revision:0,layout:{penthouse:['sofa',null,null]},styles:{penthouse:'noir',lounge:'cream'}})).status,200);
+ const oldClient=await call('alice','/api/arc/decor',{revision:1,layout:{penthouse:[null,'sofa',null]}});
+ assert.deepEqual(oldClient.data.decor.styles,{penthouse:'noir',lounge:'cream'});
+ assert.equal((await call('alice','/api/arc/decor',{revision:1,layout:{},styles:{penthouse:'cream'}})).status,409);
+ assert.equal((await call('alice','/api/arc/decor',{revision:2,layout:{},styles:{penthouse:'gold'}})).status,403);
+ assert.equal((await call('alice','/api/arc/decor',{revision:2,layout:{},styles:{rooftop:'cream'}})).status,403);
+ const ar=(await call('alice','/api/squads/create',{alias:'Alice',name:'Crew Couture'})).data;
+ await call('bob','/api/squads/join',{alias:'Bob',code:ar.squad.invite});
+ await call('alice','/api/home');
+ const squad=db.db.prepare('SELECT squad FROM squad_members WHERE uid=?').get('alice').squad;
+ for(let i=14;i<=15;i++){const date='2026-12-'+i;db.db.prepare('INSERT INTO adventure_checkins(id,uid,squad,day,mood,digest,created) VALUES(?,?,?,?,?,?,?)').run(String(i).padStart(32,'0'),'alice',squad,date,'proud','past-'+i,Date.now());db.db.prepare('INSERT INTO home_days(squad,day,receipt) VALUES(?,?,?)').run(squad,date,'receipt-'+i)}
+ db.db.prepare('UPDATE squad_homes SET points=2 WHERE squad=?').run(squad);
+ const day='2026-12-16',jpg=i=>Buffer.from([255,216,255,...Array(120).fill(i),255,217]).toString('base64');
+ assert.equal((await call('alice','/api/adventures/checkin',{day,mood:'proud',image:jpg(1),honest:true})).status,200);
+ let c=(await call('alice','/api/home')).data.squad.chapter;assert.equal(c.days,3);assert.equal(c.people,1);assert.equal(c.earned,false);
+ assert.equal((await call('bob','/api/adventures/checkin',{day,mood:'fun',image:jpg(2),honest:true})).status,200);
+ c=(await call('alice','/api/home')).data.squad.chapter;assert.equal(c.days,3);assert.equal(c.people,2);assert.equal(c.earned,true);assert.equal(c.total,1);
+ assert.equal((await call('bob','/api/home')).data.squad.chapter.total,1);
+ assert.equal((await call('outsider','/api/home')).data.squad,null);
+ await call('bob','/api/squads/leave',{});
+ assert.equal((await call('alice','/api/home')).data.squad.chapter.earned,true);
+ assert.equal((await call('alice','/api/home/nook',{theme:'lilac',model:'female',fit:'moonlight'})).status,200);
+ assert.equal((await call('alice','/api/home/nook',{theme:'lilac',model:'female',fit:'icon'})).status,403);
+ assert.ok((await call('alice','/api/home')).data.squad.ownFits.includes('moonlight'));
+ assert.equal((await call('alice','/api/account/delete',{confirm:'DELETE'})).status,200);
+ assert.equal((await call('alice','/api/arc')).data.badge,'');
+ }finally{Date.now=now}
 });

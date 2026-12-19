@@ -171,6 +171,7 @@ async function winsAPI(req,db,url){
    ...eligible?await homeDaySteps(db,uid,m.squad,day,id,'win'):[]
   ]);const r=results[0];
   if(!changed(r))return err('You already shared a win today, or your squad changed.',409);
+  if(eligible)await crewChapter(db,m.squad,day);
  }else if(action==='react'){
   if(Object.keys(b).length!==2||typeof b.id!=='string'||b.id.length!==32||!(b.emoji===null||WIN_REACTIONS.includes(b.emoji)))return err('Choose a positive reaction.');
   const p=await one(db,'SELECT w.id FROM daily_wins w JOIN squad_members a ON a.uid=w.uid AND a.squad=w.squad JOIN squad_members r ON r.uid=? AND r.squad=w.squad WHERE w.id=? AND w.squad=? AND w.day=? AND w.deleted=0 AND w.uid<>? AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=w.uid) AND '+blockedClause('w.uid'),uid,b.id,m.squad,day,uid,uid,uid);

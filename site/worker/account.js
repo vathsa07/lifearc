@@ -1,34 +1,48 @@
 // All account data is scoped to the hosting-platform authenticated identity.
 // Never expose a stable platform uid in the client API.
 const ARC_ERAS=['main','independent','soft','career','creative','social'];
-const ARC_MODELS=['female','male'],ARC_FITS=['iris','ember','jade'];
+const ARC_MODELS=['female','male'];
+async function arcEarnedDays(db,uid){const row=await one(db,"SELECT COUNT(*) AS n FROM (SELECT day FROM arc_daily WHERE uid=? UNION SELECT day FROM progress_photos WHERE uid=? AND status IN ('pending','approved')) WHERE day<=?",uid,uid,indiaDay());return Number(row.n)}
 const validReminder=v=>typeof v==='string'&&(v===''||/^([01]\d|2[0-3]):[0-5]\d$/.test(v));
 const blockedClause=(actor)=>"NOT EXISTS(SELECT 1 FROM arc_blocks ab WHERE (ab.owner=? AND ab.target="+actor+") OR (ab.target=? AND ab.owner="+actor+"))";
 const isBlocked=async(db,a,b)=>!!await one(db,'SELECT 1 FROM arc_blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)',a,b,b,a);
 async function arcSettings(db,uid){
  const p=await one(db,'SELECT alias,model,fit,era,reminder FROM arc_profiles WHERE uid=?',uid);
- const h=await one(db,'SELECT layout,revision FROM arc_solo_homes WHERE uid=?',uid);
- let decor=null;if(h){try{decor={layout:JSON.parse(h.layout),revision:Number(h.revision)}}catch{}}
- return {profile:p||null,decor};
+ const h=await one(db,'SELECT layout,revision,styles FROM arc_solo_homes WHERE uid=?',uid);
+ let decor=null;if(h){try{decor={layout:JSON.parse(h.layout),revision:Number(h.revision),styles:JSON.parse(h.styles||'{}')}}catch{}}
+ const worn=await one(db,'SELECT badge FROM arc_worn_badges WHERE uid=?',uid);
+ return {profile:p||null,decor,badge:worn?.badge||''};
 }
 async function saveArcSettings(db,uid,b,action){
+ if(action==='badge'){
+  if(typeof b.key!=='string'||(b.key!==''&&!/^\d{4}-Q[1-4]$/.test(b.key))||Object.keys(b).length!==1)return err('Choose a season keepsake.');
+  if(!b.key){await run(db,'DELETE FROM arc_worn_badges WHERE uid=?',uid);return null}
+  const days=await many(db,"SELECT day FROM arc_daily WHERE uid=? UNION SELECT day FROM progress_photos WHERE uid=? AND status IN ('pending','approved')",uid,uid);
+  const records=arcSeasonRecords(days.map(x=>({...x,category:'win'})),indiaDay());
+  if(![records.current,...records.archive].some(x=>x.key===b.key&&x.earned))return err('Earn this season keepsake before wearing it.',403);
+  await run(db,'INSERT INTO arc_worn_badges(uid,badge) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET badge=excluded.badge',uid,b.key);return null
+ }
  if(action==='profile'){
-  if(!validLabel(b.alias,25)||!ARC_MODELS.includes(b.model)||!ARC_FITS.includes(b.fit)||!ARC_ERAS.includes(b.era)||!validReminder(b.reminder))return err('Choose a valid nickname, model, outfit, era and reminder.');
+  if(!validLabel(b.alias,25)||!ARC_MODELS.includes(b.model)||!ARC_FASHION.some(f=>f.id===b.fit)||!ARC_ERAS.includes(b.era)||!validReminder(b.reminder))return err('Choose a valid nickname, model, outfit, era and reminder.');
+  if(!arcFitOwned(b.fit,await arcEarnedDays(db,uid)))return err('Earn this outfit with real win days first.',403);
   await run(db,`INSERT INTO arc_profiles(uid,alias,model,fit,era,reminder,updated) VALUES(?,?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET alias=excluded.alias,model=excluded.model,fit=excluded.fit,era=excluded.era,reminder=excluded.reminder,updated=excluded.updated`,uid,b.alias.trim(),b.model,b.fit,b.era,b.reminder,Date.now());
   return null
  }
  if(action==='decor'){
   if(!Number.isInteger(b.revision)||b.revision<0||!b.layout||typeof b.layout!=='object'||Array.isArray(b.layout))return err('Choose valid display spots.');
-  const row=await one(db,`SELECT COUNT(*) AS n FROM (SELECT day FROM arc_daily WHERE uid=? UNION SELECT day FROM progress_photos WHERE uid=? AND status IN ('pending','approved'))`,uid,uid);
-  const days=Number(row.n),layout={},seen=new Set();
+  const days=await arcEarnedDays(db,uid),layout={},styles={},seen=new Set();
+  const existing=await one(db,'SELECT styles FROM arc_solo_homes WHERE uid=?',uid);
+  let rawStyles=b.styles; if(rawStyles===undefined){try{rawStyles=JSON.parse(existing?.styles||'{}')}catch{rawStyles={}}}
+  if(!rawStyles||typeof rawStyles!=='object'||Array.isArray(rawStyles))return err('Choose valid room lighting.');
+  for(const [room,palette] of Object.entries(rawStyles)){if(!ARC_ROOMS.some(r=>r.id===room&&r.cost<=days)||!arcPaletteOwned(palette,days)){if(b.styles===undefined)continue;return err('This room or lighting is not unlocked.',403)}styles[room]=palette}
   for(const [room,slots] of Object.entries(b.layout)){
    const r=ARC_ROOMS.find(x=>x.id===room);if(!r||r.cost>days||!Array.isArray(slots)||slots.length!==3)return err('That room is not unlocked.');
    for(const x of slots){if(x===null)continue;if(typeof x!=='string'||!ARC_ITEMS.some(i=>i.id===x&&i.cost<=days)||seen.has(x))return err('Collectibles must be earned and displayed only once.');seen.add(x)}
    layout[room]=slots
   }
   let result;
-  if(b.revision===0)result=await run(db,'INSERT OR IGNORE INTO arc_solo_homes(uid,layout,revision) VALUES(?,?,1)',uid,JSON.stringify(layout));
-  else result=await run(db,'UPDATE arc_solo_homes SET layout=?,revision=revision+1 WHERE uid=? AND revision=?',JSON.stringify(layout),uid,b.revision);
+  if(b.revision===0)result=await run(db,'INSERT OR IGNORE INTO arc_solo_homes(uid,layout,revision,styles) VALUES(?,?,1,?)',uid,JSON.stringify(layout),JSON.stringify(styles));
+  else result=await run(db,'UPDATE arc_solo_homes SET layout=?,styles=?,revision=revision+1 WHERE uid=? AND revision=?',JSON.stringify(layout),JSON.stringify(styles),uid,b.revision);
   if(!changed(result))return err('Your home changed on another device. Refresh, then try again.',409);
   return null
  }
@@ -70,6 +84,7 @@ async function deleteLifeArc(db,bucket,uid){
   stmt(db,'DELETE FROM arc_daily WHERE uid=?',uid),
   stmt(db,'DELETE FROM arc_profiles WHERE uid=?',uid),
   stmt(db,'DELETE FROM arc_solo_homes WHERE uid=?',uid),
+  stmt(db,'DELETE FROM arc_worn_badges WHERE uid=?',uid),
   stmt(db,'DELETE FROM arc_blocks WHERE owner=? OR target=?',uid,uid),
   stmt(db,'DELETE FROM home_receipts WHERE token=?',await homeToken(uid,indiaDay())),
   stmt(db,'DELETE FROM arc_deletions WHERE uid=?',uid)

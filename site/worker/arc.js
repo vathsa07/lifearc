@@ -32,10 +32,10 @@ async function arcAPI(req,env,url){
   const dig=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',image)),x=>x.toString(16).padStart(2,'0')).join('');
   const r=await run(db,'INSERT OR IGNORE INTO arc_daily(uid,day,category,digest,created) VALUES(?,?,?,?,?)',uid,day,b.category,dig,Date.now());
   if(!changed(r)){const same=await one(db,'SELECT category,digest FROM arc_daily WHERE uid=? AND day=?',uid,day);if(!same||same.category!==b.category||same.digest!==dig)return err('A win is already clocked today, or this proof was used before.',409)}
- }else if(action==='profile'||action==='decor'){const failure=await saveArcSettings(db,uid,b,action);if(failure)return failure;
+ }else if(action==='profile'||action==='decor'||action==='badge'){const failure=await saveArcSettings(db,uid,b,action);if(failure)return failure;
  }else if(action==='clear'){
   if(b.confirm!==true||Object.keys(b).length!==1)return err('Confirm deleting your private ledger.');
-  await db.batch([stmt(db,'DELETE FROM arc_daily WHERE uid=?',uid),stmt(db,'DELETE FROM arc_solo_homes WHERE uid=?',uid)]);
+  await db.batch([stmt(db,'DELETE FROM arc_daily WHERE uid=?',uid),stmt(db,'DELETE FROM arc_solo_homes WHERE uid=?',uid),stmt(db,'DELETE FROM arc_worn_badges WHERE uid=?',uid)]);
  }else return err('Not found.',404);
  return json(await arcSnapshot(db,uid));
 }

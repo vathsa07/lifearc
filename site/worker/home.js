@@ -28,13 +28,30 @@ async function homeDaySteps(db,uid,squad,day,id,source){
   stmt(db,'DELETE FROM home_receipts WHERE day<?',day)
  ];
 }
+// Crew badges are durable once earned, and expose only group totals, never individual activity.
+async function crewChapter(db,squad,day=indiaDay()){
+ const week=adventureWeek(day),end=shiftAdventureDay(week,6);
+ const dates=await one(db,'SELECT count(*) AS n FROM home_days WHERE squad=? AND day BETWEEN ? AND ?',squad,week,end);
+ const contributors=await one(db,`SELECT COUNT(DISTINCT uid) AS n FROM (
+ SELECT c.uid AS uid FROM adventure_checkins c JOIN squad_members m ON m.uid=c.uid AND m.squad=c.squad
+ WHERE c.squad=? AND c.day BETWEEN ? AND ? AND c.deleted=0
+ UNION SELECT w.uid AS uid FROM daily_wins w JOIN squad_members m ON m.uid=w.uid AND m.squad=w.squad
+ WHERE w.squad=? AND w.day BETWEEN ? AND ? AND w.deleted=0
+ AND (EXISTS(SELECT 1 FROM arc_daily a WHERE a.uid=w.uid AND a.day=w.day AND a.category=w.category) OR EXISTS(SELECT 1 FROM progress_photos p WHERE p.uid=w.uid AND p.day=w.day AND p.category=w.category AND p.status IN ('pending','approved')))
+ ) AS contributors WHERE NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=contributors.uid)`,squad,week,end,squad,week,end);
+ const days=Number(dates.n),people=Number(contributors.n);
+ if(days>=3&&people>=2)await run(db,'INSERT OR IGNORE INTO arc_crew_badges(squad,week,earned) VALUES(?,?,?)',squad,week,Date.now());
+ const badges=await many(db,'SELECT week FROM arc_crew_badges WHERE squad=? ORDER BY week DESC LIMIT 52',squad);
+ const total=await one(db,'SELECT count(*) AS n FROM arc_crew_badges WHERE squad=?',squad);
+ return {week,end,days,people,earned:badges.some(x=>x.week===week),total:Number(total.n),archive:badges.map(x=>x.week)};
+}
 async function creditCheckin(db,uid,squad,day,checkinId,mood,digest,photoId){
  await ensureHome(db,squad,day);
  const results=await db.batch([
   stmt(db,'INSERT OR IGNORE INTO adventure_checkins(id,uid,squad,day,mood,digest,photo_id,created) SELECT ?,uid,squad,?,?,?,?,? FROM squad_members WHERE uid=? AND squad=?',checkinId,day,mood,digest,photoId,Date.now(),uid,squad),
   ...await homeDaySteps(db,uid,squad,day,checkinId,'adventure')
  ]);
- return changed(results[0]);
+ const saved=changed(results[0]);if(saved)await crewChapter(db,squad,day);return saved;
 }
 const HOME_WIN_LABELS={move:['🏃','Moved my body'],learn:['📚','Learned something'],create:['🎨','Made something'],care:['🌱','Took care of myself'],connect:['🤝','Showed up for someone'],focus:['🎯','Finished something'],courage:['✨','Did something brave'],rest:['🌙','Rested intentionally'],career:['💼','Made career progress'],money:['💸','Managed my money']};
 async function homeSnapshot(db,uid,m){
@@ -55,8 +72,9 @@ async function homeSnapshot(db,uid,m){
  WHERE w.squad=? AND w.deleted=0 AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=w.uid) AND ${blockedClause('w.uid')}
  AND (EXISTS(SELECT 1 FROM arc_daily a WHERE a.uid=w.uid AND a.day=w.day AND a.category=w.category) OR p.status IN ('pending','approved'))
  ORDER BY w.day DESC,w.created DESC LIMIT 12`,m.squad,uid,uid);
+ const ownDays=await arcEarnedDays(db,uid);
  const all=[...memories.map(x=>({...x,quest:adventureFor(x.day).title,icon:adventureFor(x.day).icon})),...shared.map(x=>({...x,mood:'Daily win',quest:(HOME_WIN_LABELS[x.category]||['✦','Daily win'])[1],icon:(HOME_WIN_LABELS[x.category]||['✦','Daily win'])[0]}))].sort((a,b)=>b.day.localeCompare(a.day)).slice(0,12);
- return {signedIn:true,squad:{name:m.name,points:Number(h.points),legacyPoints:Number(h.legacy_points),members:members.map(x=>({...x,mine:!!x.mine})),furniture,memories:all}};
+ return {signedIn:true,squad:{name:m.name,points:Number(h.points),legacyPoints:Number(h.legacy_points),members:members.map(x=>({...x,mine:!!x.mine})),furniture,memories:all,ownFits:ARC_FASHION.filter(f=>f.cost<=ownDays).map(f=>f.id),chapter:await crewChapter(db,m.squad)}};
 }
 async function homeAPI(req,env,url){
  const uid=req.headers.get('oai-authenticated-user-id'),email=req.headers.get('oai-authenticated-user-email'),db=env.DB;
@@ -86,7 +104,8 @@ async function homeAPI(req,env,url){
    ]);
   }else await run(db,'DELETE FROM home_furniture WHERE squad=? AND room=? AND slot=? AND EXISTS(SELECT 1 FROM squad_members WHERE uid=? AND squad=?)',m.squad,room.id,b.slot,uid,m.squad);
  }else if(action==='nook'){
-  if(!HOME_THEMES.some(x=>x.id===b.theme)||!HOME_MODELS.includes(b.model)||!HOME_FITS.includes(b.fit))return err('Choose a theme, character and outfit.');
+  if(!HOME_THEMES.some(x=>x.id===b.theme)||!HOME_MODELS.includes(b.model)||!ARC_FASHION.some(f=>f.id===b.fit))return err('Choose a theme, character and outfit.');
+  if(!arcFitOwned(b.fit,await arcEarnedDays(db,uid)))return err('Earn this outfit before displaying it in your crew nook.',403);
   await run(db,'INSERT INTO home_nooks(squad,uid,theme,model,fit) SELECT squad,uid,?,?,? FROM squad_members WHERE uid=? AND squad=? ON CONFLICT(squad,uid) DO UPDATE SET theme=excluded.theme,model=excluded.model,fit=excluded.fit',b.theme,b.model,b.fit,uid,m.squad);
  }else return err('Not found.',404);
  return json(await homeSnapshot(db,uid,await member(db,uid)));
