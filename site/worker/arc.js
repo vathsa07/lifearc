@@ -11,7 +11,8 @@ async function arcSnapshot(db,uid){
  const post=await one(db,'SELECT status,category FROM progress_photos WHERE uid=? AND day=?',uid,day);
  const m=await member(db,uid);
  const shared=await one(db,'SELECT category,deleted FROM daily_wins WHERE uid=? AND day=?',uid,day);
- return {signedIn:true,account,day,wins,post:post||null,hasSquad:!!m,shared:shared||null,...await arcSettings(db,uid)};
+ const scratchDays=(await many(db,"SELECT day FROM arc_scratch_days WHERE uid=? AND day<=? ORDER BY day DESC",uid,day)).map(r=>r.day);
+ return {signedIn:true,account,day,wins,scratchDays,post:post||null,hasSquad:!!m,shared:shared||null,...await arcSettings(db,uid)};
 }
 async function arcAPI(req,env,url){
  const uid=req.headers.get('oai-authenticated-user-id'),email=req.headers.get('oai-authenticated-user-email'),db=env.DB;
@@ -33,9 +34,13 @@ async function arcAPI(req,env,url){
   const r=await run(db,'INSERT OR IGNORE INTO arc_daily(uid,day,category,digest,created) VALUES(?,?,?,?,?)',uid,day,b.category,dig,Date.now());
   if(!changed(r)){const same=await one(db,'SELECT category,digest FROM arc_daily WHERE uid=? AND day=?',uid,day);if(!same||same.category!==b.category||same.digest!==dig)return err('A win is already clocked today, or this proof was used before.',409)}
  }else if(action==='profile'||action==='decor'||action==='badge'){const failure=await saveArcSettings(db,uid,b,action);if(failure)return failure;
+ }else if(action==='scratch'){
+  if(!validScratchDay(b.day,day)||typeof b.scratched!=='boolean'||Object.keys(b).length!==2)return err('Choose a real date on or before today.');
+  if(b.scratched)await run(db,'INSERT OR IGNORE INTO arc_scratch_days(uid,day,created) VALUES(?,?,?)',uid,b.day,Date.now());
+  else await run(db,'DELETE FROM arc_scratch_days WHERE uid=? AND day=?',uid,b.day);
  }else if(action==='clear'){
   if(b.confirm!==true||Object.keys(b).length!==1)return err('Confirm deleting your private ledger.');
-  await db.batch([stmt(db,'DELETE FROM arc_daily WHERE uid=?',uid),stmt(db,'DELETE FROM arc_solo_homes WHERE uid=?',uid),stmt(db,'DELETE FROM arc_worn_badges WHERE uid=?',uid)]);
+  await db.batch([stmt(db,'DELETE FROM arc_daily WHERE uid=?',uid),stmt(db,'DELETE FROM arc_scratch_days WHERE uid=?',uid),stmt(db,'DELETE FROM arc_solo_homes WHERE uid=?',uid),stmt(db,'DELETE FROM arc_worn_badges WHERE uid=?',uid)]);
  }else return err('Not found.',404);
  return json(await arcSnapshot(db,uid));
 }

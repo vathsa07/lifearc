@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from '../dist/server/index.js';
 class D1 {
- constructor(phase2=true){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');this.db.exec(readFileSync('drizzle/0000_squads.sql','utf8'));this.db.exec(readFileSync('drizzle/0001_daily_wins.sql','utf8'));this.db.exec(readFileSync('drizzle/0002_public_progress.sql','utf8'));this.db.exec(readFileSync('drizzle/0003_squad_adventures.sql','utf8'));this.db.exec(readFileSync('drizzle/0004_squad_homes.sql','utf8'));this.db.exec(readFileSync('drizzle/0005_arc_daily.sql','utf8'));if(phase2){this.db.exec(readFileSync('drizzle/0006_arc_social.sql','utf8'));this.db.exec(readFileSync('drizzle/0007_arc_world.sql','utf8'))}}
+ constructor(phase2=true){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');this.db.exec(readFileSync('drizzle/0000_squads.sql','utf8'));this.db.exec(readFileSync('drizzle/0001_daily_wins.sql','utf8'));this.db.exec(readFileSync('drizzle/0002_public_progress.sql','utf8'));this.db.exec(readFileSync('drizzle/0003_squad_adventures.sql','utf8'));this.db.exec(readFileSync('drizzle/0004_squad_homes.sql','utf8'));this.db.exec(readFileSync('drizzle/0005_arc_daily.sql','utf8'));if(phase2){this.db.exec(readFileSync('drizzle/0006_arc_social.sql','utf8'));this.db.exec(readFileSync('drizzle/0007_arc_world.sql','utf8'));this.db.exec(readFileSync('drizzle/0008_arc_scratch_calendar.sql','utf8'))}}
  prepare(q){const self=this;return {bind(...a){return {sql:q,args:a,async first(){return self.db.prepare(q).get(...a)||null},async all(){return {results:self.db.prepare(q).all(...a)}},async run(){return {meta:self.db.prepare(q).run(...a)}}}}}}
  async batch(stmts){this.db.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());this.db.exec('COMMIT');return out}catch(e){this.db.exec('ROLLBACK');throw e}}
 }
@@ -332,6 +332,7 @@ test('Phase 2 migration retains old room and collectible unlocks; public feed cu
  db.db.prepare('INSERT INTO home_furniture(squad,room,slot,item) VALUES(?,?,?,?)').run('crew','rooftop',0,'frame');
  db.db.exec(readFileSync('drizzle/0006_arc_social.sql','utf8'));
  db.db.exec(readFileSync('drizzle/0007_arc_world.sql','utf8'));
+ db.db.exec(readFileSync('drizzle/0008_arc_scratch_calendar.sql','utf8'));
  const env={DB:db,PHOTOS:{},PROGRESS_MODERATOR_EMAIL:'mod@example.invalid'};
  const call=async(path,body)=>{const h=new Headers({'oai-authenticated-user-id':'alice','oai-authenticated-user-email':'alice@example.invalid'});if(body!==undefined){h.set('Origin',origin);h.set('Content-Type','application/json')}const r=await worker.fetch(new Request(origin+path,{headers:h,method:body===undefined?'GET':'POST',body:body===undefined?undefined:JSON.stringify(body)}),env);return {status:r.status,data:await r.json()}};
  const home=(await call('/api/home')).data.squad;
@@ -390,4 +391,25 @@ test('Phase 3: enforce couture, wearable keepsake and lighting unlocks; preserve
  assert.equal((await call('alice','/api/account/delete',{confirm:'DELETE'})).status,200);
  assert.equal((await call('alice','/api/arc')).data.badge,'');
  }finally{Date.now=now}
+});
+
+test('scratch calendar: private, idempotent, reversible, valid dates, export and deletion without XP',async()=>{
+ const db=new D1(),env={DB:db,PHOTOS:{}},day=new Date(Date.now()+19800000).toISOString().slice(0,10);
+ const call=async(uid,path,body,other=false)=>{const h=new Headers();if(uid){h.set('oai-authenticated-user-id',uid);h.set('oai-authenticated-user-email',uid+'@example.invalid')}if(body!==undefined){h.set('Origin',other?'https://evil.example':origin);h.set('Content-Type','application/json')}const r=await worker.fetch(new Request(origin+path,{headers:h,method:body===undefined?'GET':'POST',body:body===undefined?undefined:JSON.stringify(body)}),env);return {status:r.status,data:await r.json()}};
+ const scratch=(u,b,other)=>call(u,'/api/arc/scratch',b,other);
+ assert.equal((await scratch(null,{day,scratched:true})).status,401);
+ assert.equal((await scratch('alice',{day,scratched:true},true)).status,403);
+ for(const invalid of ['2099-01-01','2025-02-29','2026-01-32','2026-01-1','1999-12-31'])assert.equal((await scratch('alice',{day:invalid,scratched:true})).status,400);
+ assert.equal((await scratch('alice',{day,scratched:'true'})).status,400);
+ let r=await scratch('alice',{day,scratched:true});assert.equal(r.status,200);assert.deepEqual(r.data.scratchDays,[day]);assert.equal(r.data.wins.length,0);
+ r=await scratch('alice',{day,scratched:true});assert.deepEqual(r.data.scratchDays,[day]);
+ assert.deepEqual((await call('bob','/api/arc')).data.scratchDays,[]);
+ const past='2024-02-29';assert.deepEqual((await scratch('alice',{day:past,scratched:true})).data.scratchDays,[day,past].sort().reverse());
+ assert.deepEqual((await call('alice','/api/account/export')).data.scratchDays,[day,past].sort().reverse());
+ assert.deepEqual((await scratch('alice',{day,scratched:false})).data.scratchDays,[past]);
+ assert.equal((await call('alice','/api/arc/clear',{confirm:true})).status,200);
+ assert.deepEqual((await call('alice','/api/arc')).data.scratchDays,[]);
+ await scratch('alice',{day,scratched:true});
+ assert.equal((await call('alice','/api/account/delete',{confirm:'DELETE'})).status,200);
+ assert.deepEqual((await call('alice','/api/arc')).data.scratchDays,[]);
 });
