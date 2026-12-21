@@ -1,3 +1,4 @@
+import {analyticsTrack} from './analytics.js';
 // Live squads run independently of the device-local personal journey.
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key='lifearc.v1';
@@ -46,7 +47,7 @@ function render(){
 async function update(action,body,{quiet=false}={}){
  if(busy)return;
  const g=generation;busy=true;notice='';if(!quiet)render();
- try{const result=await api(action,body);if(g!==generation)return;data=result;if(action==='proof'){proofQuest=null;notice='Quest submitted! Your squad gained a point.'}if(action==='leave')notice='You left the squad.'}
+ try{const result=await api(action,body);if(action==='join'&&result.squad)analyticsTrack('crew_joined');if(g!==generation)return;data=result;if(action==='proof'){proofQuest=null;notice='Quest submitted! Your squad gained a point.'}if(action==='leave')notice='You left the squad.'}
  catch(e){if(g===generation)notice=e.message||'Connection failed.'}
  finally{if(g===generation){busy=false;render();}}
 }
@@ -76,7 +77,7 @@ function mount(){
  if(act==='quest'){proofQuest=[...data.squad.quests,data.squad.hiddenQuest].filter(Boolean).find(q=>q.id===b.dataset.id);notice='';render();dialog.querySelector('.lt-content').scrollTop=0}
  if(act==='back'){proofQuest=null;render()}
  if(act==='cheer')update('cheer',{phrase:b.dataset.phrase});
- if(act==='copy'){try{await navigator.clipboard.writeText(data.squad.invite);notice='Invite code copied.'}catch{notice='Copy the code manually.'}render()}
+ if(act==='copy'){try{await navigator.clipboard.writeText(data.squad.invite);notice='Invite code copied.';analyticsTrack('crew_invited')}catch{notice='Copy the code manually.'}render()}
  if(act==='leave'&&confirm('Leave this squad? Your shared proof records, memories and personal nook are removed. The home remains for your friends; if nobody remains, the home is deleted.'))update('leave',{});
  });
  dialog.addEventListener('submit',async ev=>{

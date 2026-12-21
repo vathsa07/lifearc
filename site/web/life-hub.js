@@ -1,3 +1,4 @@
+import {featureEnabled} from './experience.js';
 import {LIFE_CATEGORIES,LIFE_VISIBILITY,LIFE_EXPENSES,LIFE_INCOMES,lifeDate,lifeWeek,lifeStreak,lifePlanDefault,lifeMoneyDefault,lifePlanChange,lifeMoneyChange,lifeBudget,lifeINR} from './life-rules.js';
 import {LIFE_COPY as C} from './life-copy.js';
 import {arcDay} from './arc-rules.js';
@@ -32,8 +33,9 @@ export async function refreshLife(){
  catch(ex){if(seq!==loadSeq)return;if(accountKey==='device' && !navigator.onLine){mode='device';states[k]={doc:readGuest(k),revision:0};error='Offline · saved on this device.'}else{mode='error';error='Could not load your private progress. Try again when connected.'}}
  paint()
 }
+export function lifeSelect(k){if(Object.hasOwn(C.tabs,k))kind=k}
 export function lifePage(){
- return '<header class="life-heading"><button type="button" class="plain" data-nav="today">‹ Today</button><h1>My progress<span>.</span></h1><p>Make the little things count.</p></header><div class="life-tabs" role="group" aria-label="Progress sections">'+Object.entries(C.tabs).map(([k,label])=>button(label,'tab','data-value="'+k+'" aria-pressed="'+(kind===k)+'"','life-tab')).join('')+'</div><div id="life-body" aria-live="polite">'+body()+'</div>'
+ return '<header class="life-heading"><button type="button" class="plain" data-nav="progress">‹ Progress</button><h1>My progress<span>.</span></h1><p>Make the little things count.</p></header><div class="life-tabs" role="group" aria-label="Progress sections">'+Object.entries(C.tabs).filter(([k])=>featureEnabled(k==='checkin'?'mood':k)).map(([k,label])=>button(label,'tab','data-value="'+k+'" aria-pressed="'+(kind===k)+'"','life-tab')).join('')+'</div><div id="life-body" aria-live="polite">'+body()+'</div>'
 }
 function body(){
  if(mode==='error')return '<section class="life-card"><p role="alert">'+esc(error)+'</p>'+button('Retry','retry')+'</section>';

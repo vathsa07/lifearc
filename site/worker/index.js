@@ -184,6 +184,8 @@ async function winsAPI(req,db,url){
 export default {async fetch(req,env){
  try{
  const url=new URL(req.url);
+ if(url.pathname.startsWith('/api/analytics/'))return await analyticsAPI(req,env,url);
+ if(url.pathname==='/admin/funnel'&&!analyticsAdmin(req,env))return err('Admin only.',403);
  if(url.pathname==='/api/account'||url.pathname.startsWith('/api/account/'))return await accountAPI(req,env,url);
  const uid=req.headers.get('oai-authenticated-user-id');
  if(uid&&env.DB&&url.pathname.startsWith('/api/')&&!(req.method==='GET'&&url.pathname==='/api/arc')&&await one(env.DB,'SELECT 1 FROM arc_deletions WHERE uid=?',uid))return err('Account deletion is in progress. Open Me to retry cleanup.',409);
@@ -196,10 +198,11 @@ export default {async fetch(req,env){
  if(url.pathname==='/api/wins'||url.pathname.startsWith('/api/wins/'))return await winsAPI(req,env.DB,url);
  if(url.pathname==='/api/squads'||url.pathname.startsWith('/api/squads/'))return await squadAPI(req,env.DB,url);
  if(req.method!=='GET'&&req.method!=='HEAD')return err('Not found.',404);
- const key=url.pathname==='/'?'/index.html':url.pathname;
+ const key=url.pathname==='/'?'/index.html':url.pathname==='/admin/funnel'?'/analytics-admin.html':url.pathname;
+ if(key==='/analytics-admin.html'&&!analyticsAdmin(req,env))return err('Admin only.',403);
  const asset=ASSETS[key];
  if(!asset)return new Response('Not found',{status:404});
  const bytes=Uint8Array.from(atob(asset[1]),c=>c.charCodeAt(0));
- return new Response(req.method==='HEAD'?null:bytes,{headers:{'Content-Type':asset[0],'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'}});
+ return new Response(req.method==='HEAD'?null:bytes,{headers:{'Content-Type':asset[0],'Cache-Control':key==='/analytics-admin.html'?'no-store':'no-cache','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'}});
  }catch(e){console.error('LifeArc request failed',String(e?.message||e).slice(0,180));return err('Temporary service error. Please try again.',503)}
 }};
