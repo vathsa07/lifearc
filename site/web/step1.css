@@ -54,3 +54,7 @@
 .step-character .fashion-avatar{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:148%;height:auto;max-width:270px;aspect-ratio:1;background:transparent;border:0;box-shadow:none;border-radius:0;mask-image:linear-gradient(to right,transparent,#000 15%,#000 91%,transparent);overflow:visible}
 .step-character .fashion-sprite{width:100%;height:auto;aspect-ratio:1}
 @media(min-width:761px){.step-character .fashion-avatar{max-width:310px}}
+
+/* Copy uses sentence case; keep the existing layout and artwork. */
+.copy-first-use{margin:0 0 12px;padding:0;color:var(--muted);font-size:14px;line-height:1.5}
+.arc2-kicker,.arc3-evolution-head small,.scratch-eyebrow,.eyebrow,.era-pill,.level-tag,.win-tag,.arc2-heading h1{text-transform:none!important}

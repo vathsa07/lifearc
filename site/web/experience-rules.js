@@ -1,10 +1,11 @@
+import {t as tr} from './copy/index.js';
 // Presentation rules only. Existing reward entitlements remain authoritative.
-export const FOCUS_CHOICES=[['health','Health','Build healthy habits'],['career','Career','Work toward a goal'],['money','Money','Track spending privately'],['mix','Mix','A bit of everything']];
+export const FOCUS_CHOICES=[['health',tr("settings.health"),tr("settings.build_healthy_habits")],['career',tr("settings.career"),tr("settings.work_toward_a_goal")],['money',tr("settings.money"),tr("settings.track_spending_privately")],['mix',tr("settings.mix"),tr("settings.a_bit_of_everything")]];
 export const FLAG_DEFS=[
- ['habits','Habits',0],['goals','Goals',14],['money','Money tracker',14],['mood','Daily mood check-in',14],
- ['games','Mini games',3],['residence','My residence',3],['crew_home','Crew home',3],['season','Season collection',7],
- ['explore','Public wins',7],['community','Buddies & groups',14],['challenges','Weekly challenges',14],['battles','Squad battles',21],
- ['classic','Classic RPG',21],['world','Virtual city',21],['map','Live map',3],['clan_preview','Clan (preview)',21],['legacy_journal','Classic journal',21],['connections','Activity connections (planned)',21],['interests','Interest preferences',14]
+ ['habits',tr("settings.habits"),0],['goals',tr("settings.goals"),14],['money',tr("settings.money_tracker"),14],['mood',tr("settings.daily_mood_check_in"),14],
+ ['games',tr("settings.mini_games"),3],['residence',tr("settings.my_residence"),3],['crew_home',tr("settings.crew_home"),3],['season',tr("settings.season_collection"),7],
+ ['explore',tr("settings.public_wins"),7],['community',tr("settings.buddies_groups"),14],['challenges',tr("settings.weekly_challenges"),14],['battles',tr("settings.squad_battles"),21],
+ ['classic',tr("settings.classic_rpg"),21],['world',tr("settings.virtual_city"),21],['map',tr("settings.live_map"),3],['clan_preview',tr("settings.clan_preview"),21],['legacy_journal',tr("settings.classic_journal"),21],['connections',tr("settings.activity_connections_planned"),21],['interests',tr("settings.interest_preferences"),14]
 ];
 export const focusTools=focus=>focus==='mix'?['habits','goals','money']:focus==='career'?['habits','goals']:focus==='money'?['habits','money']:['habits'];
 export const preferredTool=focus=>focus==='career'?'goals':focus==='money'?'money':'habits';

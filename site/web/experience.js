@@ -1,6 +1,7 @@
+import {t as tr} from './copy/index.js';
 import {FOCUS_CHOICES,FLAG_DEFS,experienceFlags,preferredTool,focusTools} from './experience-rules.js';
 import {analyticsTrack} from './analytics.js';
-const KEY='lifearc.experience.v1';
+const KEY="lifearc.experience.v1";
 const read=()=>{try{return JSON.parse(localStorage.getItem(KEY))||null}catch{return null}};
 const persist=p=>{try{localStorage.setItem(KEY,JSON.stringify(p));return true}catch{return false}};
 let prefs=read(),earned=0;
@@ -29,8 +30,8 @@ export const featureList=()=>FLAG_DEFS.map(([id,name,days])=>({id,name,days,enab
 export function enablePrivateTool(id){if(!['habits','goals','money','mood'].includes(id)||!prefs)return false;if(!featureEnabled(id))analyticsTrack('flag_unlocked',id);prefs={...prefs,unlocked:[...new Set([...(prefs.unlocked||[]),id])]};persist(prefs);return true}
 // Existing users can restore access on a different browser without altering any earned state.
 export function restoreExtras(){if(!prefs)return; prefs={...prefs,legacy:true,unlocked:FLAG_DEFS.map(x=>x[0])};persist(prefs)}
-export function focusField(value='health'){return '<fieldset class="step-focus"><legend>What are you focusing on?</legend><div>'+FOCUS_CHOICES.map(([id,name,desc])=>'<label><input type="radio" name="focus" value="'+id+'" '+(value===id?'checked':'')+' required><span><strong>'+name+'</strong><small>'+desc+'</small></span></label>').join('')+'</div></fieldset>'}
-export const focusLabel=()=>FOCUS_CHOICES.find(x=>x[0]===experienceFocus())?.[1]||'Health';
+export function focusField(value='health'){return ("<fieldset class=\"step-focus\"><legend>"+tr("onboarding.what_are_you_focusing_on")+"</legend><div>")+FOCUS_CHOICES.map(([id,name,desc])=>'<label><input type="radio" name="focus" value="'+id+'" '+(value===id?'checked':'')+' required><span><strong>'+name+'</strong><small>'+desc+'</small></span></label>').join('')+'</div></fieldset>'}
+export const focusLabel=()=>FOCUS_CHOICES.find(x=>x[0]===experienceFocus())?.[1]||tr("onboarding.health");
 export function applyFeatures(root=document){
  for(const el of root.querySelectorAll('[data-feature]')){el.hidden=!featureEnabled(el.dataset.feature)}
 }

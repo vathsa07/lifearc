@@ -62,3 +62,14 @@ The protected admin dashboard is `/admin/funnel`. The backend checks a platform-
 - Existing device: verify Scratchbook, private tools, appearance, crew and earned extras are unchanged; Settings → Extra features lists previously accessible modules.
 - Settings: toggle analytics, return the next day for Day 2 and six days later for Day 7. Admin account can view `/admin/funnel`; other accounts receive 403. Use a consenting test browser and avoid repeatedly generating fake production analytics.
 - `npm test && npm run build`: includes anonymous analytics schema, consent, allowlist, deduplication, retention, admin access, exact cohort calculation and feature flag/focus/week rules, plus prior regressions.
+
+## LifeArc 2.5 — Step 2A: plain-language copy
+
+The main navigation stays Today / Progress / Crew / Character. Keep the Calendar scratch interaction, earned avatar and home items, challenges and other extras; only the presentation language changes. The current and next character levels are numeric. Style preference remains a separate existing cosmetic control because it is not progression. First-use hints appear on the first visit to each main tab per browser, are not analytics events, and never affect XP or flags. No authentication, database migrations, squad backend, data fields, reward thresholds or API paths were changed.
+
+- `web/copy/en.js`: screen-grouped English catalog; includes errors, empty states, reminders, page metadata and legacy API presentation mappings.
+- `web/copy/index.js`: `t('screen.key', {param: value})`, `catalogText(value)` (display-only translation of known shared-rule labels), and `errorText(message)` (display-only mapping of known API errors). Never translate IDs, action values, database fields, local-storage keys, or submitted preset message values. Escape user input before putting it in HTML.
+- To add a language, create `web/copy/kn.js` or `hi.js` exporting the same nested object. Visit `?lang=kn` or `?lang=hi` to initialize it before the other modules. Missing locale files/keys fall back to English; the build automatically embeds and service-worker caches copy modules. English is the default.
+- `npm test` verifies explicit dictionary references, interpolation, fallback, shared-value mappings and rejects selected retired labels in UI source. Static HTML title/admin text and the PWA manifest are populated during the build. The retired-label guard is targeted; it does not replace review of new user-visible strings and dynamic API content.
+- Manual checks: Today → Log today's win; Progress → Calendar / Win history / private tools; Crew → invite / shared ideas; Character → current/next level / outfits / collection / home; Settings → focus / reminders / analytics / privacy. Check a milestone image and calendar reminder. Existing users retain earned feature access.
+- Step 2B (visual tokens, components, SVG icons, motion, Lighthouse) is intentionally deferred for separate approval.

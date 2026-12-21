@@ -1,70 +1,71 @@
+import {t as tr} from './copy/index.js';
 export const FORMS = [
- {day:0,name:'Awakening',color:'#a8b5c6'}, {day:3,name:'Initiate',color:'#9ad0b4'},
- {day:7,name:'Seeker',color:'#7dcfd4'}, {day:14,name:'Challenger',color:'#78adf7'},
- {day:21,name:'Warrior',color:'#a998ff'}, {day:30,name:'Guardian',color:'#c79bed'},
- {day:45,name:'Elite',color:'#faac7d'}, {day:60,name:'Champion',color:'#facb73'},
- {day:75,name:'Mythic',color:'#f391bf'}, {day:90,name:'Ascended',color:'#ffdf8a'}
+ {day:0,name:tr("legacy.awakening"),color:'#a8b5c6'}, {day:3,name:tr("legacy.initiate"),color:'#9ad0b4'},
+ {day:7,name:tr("legacy.seeker"),color:'#7dcfd4'}, {day:14,name:tr("legacy.challenger"),color:'#78adf7'},
+ {day:21,name:tr("legacy.warrior"),color:'#a998ff'}, {day:30,name:tr("legacy.guardian"),color:'#c79bed'},
+ {day:45,name:tr("legacy.elite"),color:'#faac7d'}, {day:60,name:tr("legacy.champion"),color:'#facb73'},
+ {day:75,name:tr("legacy.mythic"),color:'#f391bf'}, {day:90,name:tr("legacy.ascended"),color:'#ffdf8a'}
 ];
 export const SEASONS = [
- {name:'Awakening',theme:'Build your foundation',reward:'Dawn Crest'},
- {name:'Uncharted',theme:'Try something new',reward:'Trailblazer Coat'},
- {name:'Momentum',theme:'Grow together',reward:'Storm Aura'},
- {name:'Radiance',theme:'Celebrate the journey',reward:'Radiant Mantle'}
+ {name:tr("legacy.awakening"),theme:tr("legacy.build_your_foundation"),reward:tr("legacy.dawn_crest")},
+ {name:tr("legacy.uncharted"),theme:tr("legacy.try_something_new"),reward:tr("legacy.trailblazer_coat")},
+ {name:tr("legacy.momentum"),theme:tr("legacy.grow_together"),reward:tr("legacy.storm_aura")},
+ {name:tr("legacy.radiance"),theme:tr("legacy.celebrate_the_journey"),reward:tr("legacy.radiant_mantle")}
 ];
 // Quest durations are suggested targets, never mandatory exercise or time penalties.
 export const QUESTS = [
- {id:'read',title:'Chapter challenge',desc:'Read for 25 minutes and write three ideas you want to remember. A book or article works.',category:'Career',xp:30,mins:25,icon:'📖'},
- {id:'move',title:'Photo walk',desc:'Take a comfortable walk and spot three interesting colours, shapes or plants. Photograph only safe, non-private subjects or make a sketch instead.',category:'Health',xp:30,mins:25,icon:'🚶',location:true},
- {id:'focus',title:'Focus sprint',desc:'Pick a meaningful task, silence distractions and work toward one clear milestone in a 40-minute session. Pause when needed.',category:'Career',xp:35,mins:40,icon:'🎯'},
- {id:'friend',title:'Catch-up call',desc:'Have a relaxed conversation with a friend who welcomes it. If nobody is free, write a thoughtful message or journal instead.',category:'Relationships',xp:25,mins:20,icon:'💬'},
- {id:'song',title:'Karaoke challenge',desc:'Practise two favourite songs or hum along to a playlist. Record only your own practice if you want, or use a timer screenshot as proof.',category:'Creativity',xp:25,mins:20,icon:'🎤'},
- {id:'rest',title:'Offline recharge',desc:'Spend some screen-free time doing something you enjoy, like doodling or relaxing with music. Stop when you feel refreshed.',category:'Health',xp:25,mins:20,icon:'🌙'},
- {id:'budget',title:'Money detective',desc:'Privately review a spending habit and identify one realistic improvement. Use fictional numbers for practice if preferred; never upload financial records.',category:'Money',xp:25,mins:20,icon:'💰'},
- {id:'speak',title:'Two-minute pitch',desc:'Prepare and practise a two-minute pitch about an idea, hobby or project. Try a second version with fewer filler words.',category:'Relationships',xp:25,mins:25,icon:'🎙️'},
- {id:'tidy',title:'Room reset challenge',desc:'Pick one cluttered area and spend 20 minutes organising it. Take a photo of the clear space only if it contains no private details.',category:'Consistency',xp:25,mins:20,icon:'🧹'},
- {id:'gym',title:'Gym mission',desc:'Choose a comfortable 30–45 minute gym session, adjusted to your experience. Take breaks and use a lighter or recovery alternative whenever needed.',category:'Health',xp:35,mins:45,icon:'🏋️',location:true},
- {id:'badminton',title:'Badminton rally',desc:'Enjoy a badminton session with a willing partner or practise easy shots solo. Keep it friendly and take breaks.',category:'Health',xp:30,mins:40,icon:'🏸',location:true},
- {id:'build',title:'Build a mini project',desc:'Make something small in 45 minutes: a coding exercise, design mock-up or simple prototype. Finish one usable piece.',category:'Career',xp:35,mins:45,icon:'💻'},
- {id:'learn-skill',title:'Skill unlock',desc:'Pick a useful skill, follow a short tutorial and try it yourself. Take three notes on what you learned.',category:'Career',xp:30,mins:35,icon:'🧠'},
- {id:'teach',title:'Explain it like a pro',desc:'Choose a topic you know and practise explaining it simply. Write a short explanation or record your own voice privately.',category:'Career',xp:30,mins:25,icon:'💡'},
- {id:'brain-teaser',title:'Puzzle arena',desc:'Try a puzzle, logic problem, chess exercise or brain teaser. Aim to solve one without checking the solution until you give it a real attempt.',category:'Career',xp:30,mins:30,icon:'🧩'},
- {id:'dance',title:'Dance break',desc:'Put on a favourite playlist and learn a few comfortable dance moves or enjoy light movement. A seated rhythm game works too.',category:'Health',xp:25,mins:20,icon:'💃'},
- {id:'stretch',title:'Mobility reset',desc:'Try gentle mobility, stretching or a relaxing recovery session within your comfort. Stop if anything feels painful.',category:'Health',xp:25,mins:15,icon:'🧘'},
- {id:'board-game',title:'Game night warm-up',desc:'Play a board game, cards, or a cooperative puzzle with consenting friends. A solo puzzle is just as valid.',category:'Relationships',xp:30,mins:30,icon:'🎲'},
- {id:'kindness',title:'Make someone’s day',desc:'Plan and do a thoughtful act with consent, such as helping at home or writing a kind note. Do not record another person for proof.',category:'Relationships',xp:25,mins:20,icon:'🤝'},
- {id:'playlist',title:'Build a soundtrack',desc:'Create a five-song playlist for a mood or moment in your life. Give each song a short reason for belonging there.',category:'Creativity',xp:25,mins:20,icon:'🎧'},
- {id:'photo-hunt',title:'Photo scavenger hunt',desc:'Find five interesting colours or textures in a safe familiar place. Capture objects or make a collage without photographing strangers or private information.',category:'Creativity',xp:30,mins:30,icon:'📸',location:true},
- {id:'sketch',title:'Sketch sprint',desc:'Draw an object, design a character or create a tiny comic. The challenge is to finish a rough version, not make it perfect.',category:'Creativity',xp:30,mins:25,icon:'🎨'},
- {id:'cook',title:'Kitchen experiment',desc:'Try a simple recipe you can safely prepare with what you have. Or plan a new recipe and ingredient list.',category:'Consistency',xp:30,mins:35,icon:'🍳'},
- {id:'plan',title:'Design your ideal day',desc:'Plan tomorrow with three meaningful priorities and room for breaks, then prepare one small thing to make starting easier.',category:'Consistency',xp:25,mins:20,icon:'🗓️'},
- {id:'declutter',title:'Digital clean-up',desc:'Organise one folder, remove unwanted shortcuts or sort your own photos. Avoid deleting important files, and never upload private screen content.',category:'Consistency',xp:25,mins:25,icon:'🗂️'},
- {id:'save-goal',title:'Savings goal challenge',desc:'Write a personal savings goal and brainstorm three practical ways to work toward it. Use a generic example for proof, not actual account data.',category:'Money',xp:30,mins:25,icon:'🎯'},
- {id:'price-compare',title:'Smart shopper mission',desc:'Compare the prices and features of three everyday items you might need. Make a short list of pros and cons; no purchase is required.',category:'Money',xp:25,mins:25,icon:'🛒'},
- {id:'side-idea',title:'Side-hustle brainstorm',desc:'Brainstorm five ideas for a useful product or service, then sketch how one could help a customer. No spending or financial commitment needed.',category:'Money',xp:30,mins:35,icon:'💡'},
- {id:'maker',title:'Make something by hand',desc:'Try a safe craft, paper model or small creative project using materials you already have.',category:'Creativity',xp:35,mins:40,icon:'🧵'},
- {id:'story',title:'Story in 30 minutes',desc:'Write a short fictional story with a surprising ending, or outline and sketch three scenes.',category:'Creativity',xp:30,mins:30,icon:'✍️'},
- {"id": "adventure-city-details", "title": "Neighbourhood detective", "desc": "Find three unusual details in a familiar public place: a mural, a tree, or an interesting building. Make a mini photo story without capturing strangers. You can also do this at home with objects.", "category": "Creativity", "xp": 35, "mins": 35, "icon": "🔎", "adventure": true, "location": true},
- {"id": "adventure-taste-test", "title": "Blind taste challenge", "desc": "With food you already have, compare three flavours or textures and invent your own rating system. Invite a willing friend if you like; no eating contests or purchases.", "category": "Creativity", "xp": 30, "mins": 25, "icon": "🍋", "adventure": true},
- {"id": "adventure-rally", "title": "Rally record", "desc": "Play a friendly badminton or table tennis session. Try to beat your own comfortable rally count, or practise solo. Rest whenever needed.", "category": "Health", "xp": 35, "mins": 40, "icon": "🏸", "adventure": true, "location": true},
- {"id": "adventure-movie-maker", "title": "One-minute movie", "desc": "Create a tiny silent film using objects or a toy as characters. Plan, shoot and edit it in 40 minutes. Keep other people and private details out.", "category": "Creativity", "xp": 35, "mins": 40, "icon": "🎬", "adventure": true},
- {"id": "adventure-local-explorer", "title": "Find a hidden gem", "desc": "Explore a nearby public park, bookstore, library or familiar safe spot during opening hours. Note three things you hadn't noticed. An at-home virtual exploration counts too.", "category": "Health", "xp": 35, "mins": 35, "icon": "🧭", "adventure": true, "location": true},
- {"id": "adventure-mystery-chef", "title": "Mystery ingredient cook-off", "desc": "Pick an ingredient you already have and make a safe simple dish. Give it an invented restaurant name and rate your own creation.", "category": "Consistency", "xp": 35, "mins": 40, "icon": "🍳", "adventure": true},
- {"id": "adventure-friends-quiz", "title": "Friendship game", "desc": "Create five funny, kind questions and play a short trivia game with willing friends. Solo self-quiz or journaling works too.", "category": "Relationships", "xp": 30, "mins": 30, "icon": "🎲", "adventure": true},
- {"id": "adventure-idea-lab", "title": "Invent something ridiculous", "desc": "Spend 35 minutes inventing a funny product that solves a tiny everyday problem. Sketch it and give it a playful one-minute pitch.", "category": "Career", "xp": 35, "mins": 35, "icon": "🚀", "adventure": true},
- {"id": "adventure-free-day", "title": "Zero-cost treasure hunt", "desc": "Design a fun outing or evening using only free activities or items you already own. Try one of them and save a short recap.", "category": "Money", "xp": 30, "mins": 35, "icon": "🗺️", "adventure": true, "location": true},
+ {id:'read',title:tr("legacy.chapter_challenge"),desc:tr("legacy.read_for_25_minutes_and_write_three"),category:'Career',xp:30,mins:25,icon:'📖'},
+ {id:'move',title:tr("legacy.photo_walk"),desc:tr("legacy.take_a_comfortable_walk_and_spot_three"),category:'Health',xp:30,mins:25,icon:'🚶',location:true},
+ {id:'focus',title:tr("legacy.focus_sprint"),desc:tr("legacy.pick_a_meaningful_task_silence_distractions_and"),category:'Career',xp:35,mins:40,icon:'🎯'},
+ {id:'friend',title:tr("legacy.catch_up_call"),desc:tr("legacy.have_a_relaxed_conversation_with_a_friend"),category:'Relationships',xp:25,mins:20,icon:'💬'},
+ {id:'song',title:tr("legacy.karaoke_challenge"),desc:tr("legacy.practise_two_favourite_songs_or_hum_along"),category:'Creativity',xp:25,mins:20,icon:'🎤'},
+ {id:'rest',title:tr("legacy.offline_recharge"),desc:tr("legacy.spend_some_screen_free_time_doing_something"),category:'Health',xp:25,mins:20,icon:'🌙'},
+ {id:'budget',title:tr("legacy.money_detective"),desc:tr("legacy.privately_review_a_spending_habit_and_identify"),category:'Money',xp:25,mins:20,icon:'💰'},
+ {id:'speak',title:tr("legacy.two_minute_pitch"),desc:tr("legacy.prepare_and_practise_a_two_minute_pitch"),category:'Relationships',xp:25,mins:25,icon:'🎙️'},
+ {id:'tidy',title:tr("legacy.room_reset_challenge"),desc:tr("legacy.pick_one_cluttered_area_and_spend_20"),category:'Consistency',xp:25,mins:20,icon:'🧹'},
+ {id:'gym',title:tr("legacy.gym_mission"),desc:tr("legacy.choose_a_comfortable_30_45_minute_gym"),category:'Health',xp:35,mins:45,icon:'🏋️',location:true},
+ {id:'badminton',title:tr("legacy.badminton_rally"),desc:tr("legacy.enjoy_a_badminton_session_with_a_willing"),category:'Health',xp:30,mins:40,icon:'🏸',location:true},
+ {id:'build',title:tr("legacy.build_a_mini_project"),desc:tr("legacy.make_something_small_in_45_minutes_a"),category:'Career',xp:35,mins:45,icon:'💻'},
+ {id:'learn-skill',title:tr("legacy.skill_unlock"),desc:tr("legacy.pick_a_useful_skill_follow_a_short"),category:'Career',xp:30,mins:35,icon:'🧠'},
+ {id:'teach',title:tr("legacy.explain_it_like_a_pro"),desc:tr("legacy.choose_a_topic_you_know_and_practise"),category:'Career',xp:30,mins:25,icon:'💡'},
+ {id:'brain-teaser',title:tr("legacy.puzzle_arena"),desc:tr("legacy.try_a_puzzle_logic_problem_chess_exercise"),category:'Career',xp:30,mins:30,icon:'🧩'},
+ {id:'dance',title:tr("legacy.dance_break"),desc:tr("legacy.put_on_a_favourite_playlist_and_learn"),category:'Health',xp:25,mins:20,icon:'💃'},
+ {id:'stretch',title:tr("legacy.mobility_reset"),desc:tr("legacy.try_gentle_mobility_stretching_or_a_relaxing"),category:'Health',xp:25,mins:15,icon:'🧘'},
+ {id:'board-game',title:tr("legacy.game_night_warm_up"),desc:tr("legacy.play_a_board_game_cards_or_a"),category:'Relationships',xp:30,mins:30,icon:'🎲'},
+ {id:'kindness',title:tr("legacy.make_someone_s_day"),desc:tr("legacy.plan_and_do_a_thoughtful_act_with"),category:'Relationships',xp:25,mins:20,icon:'🤝'},
+ {id:'playlist',title:tr("legacy.build_a_soundtrack"),desc:tr("legacy.create_a_five_song_playlist_for_a"),category:'Creativity',xp:25,mins:20,icon:'🎧'},
+ {id:'photo-hunt',title:tr("legacy.photo_scavenger_hunt"),desc:tr("legacy.find_five_interesting_colours_or_textures_in"),category:'Creativity',xp:30,mins:30,icon:'📸',location:true},
+ {id:'sketch',title:tr("legacy.sketch_sprint"),desc:tr("legacy.draw_an_object_design_a_character_or"),category:'Creativity',xp:30,mins:25,icon:'🎨'},
+ {id:'cook',title:tr("legacy.kitchen_experiment"),desc:tr("legacy.try_a_simple_recipe_you_can_safely"),category:'Consistency',xp:30,mins:35,icon:'🍳'},
+ {id:'plan',title:tr("legacy.design_your_ideal_day"),desc:tr("legacy.plan_tomorrow_with_three_meaningful_priorities_and"),category:'Consistency',xp:25,mins:20,icon:'🗓️'},
+ {id:'declutter',title:tr("legacy.digital_clean_up"),desc:tr("legacy.organise_one_folder_remove_unwanted_shortcuts_or"),category:'Consistency',xp:25,mins:25,icon:'🗂️'},
+ {id:'save-goal',title:tr("legacy.savings_goal_challenge"),desc:tr("legacy.write_a_personal_savings_goal_and_brainstorm"),category:'Money',xp:30,mins:25,icon:'🎯'},
+ {id:'price-compare',title:tr("legacy.smart_shopper_mission"),desc:tr("legacy.compare_the_prices_and_features_of_three"),category:'Money',xp:25,mins:25,icon:'🛒'},
+ {id:'side-idea',title:tr("legacy.side_hustle_brainstorm"),desc:tr("legacy.brainstorm_five_ideas_for_a_useful_product"),category:'Money',xp:30,mins:35,icon:'💡'},
+ {id:'maker',title:tr("legacy.make_something_by_hand"),desc:tr("legacy.try_a_safe_craft_paper_model_or"),category:'Creativity',xp:35,mins:40,icon:'🧵'},
+ {id:'story',title:tr("legacy.story_in_30_minutes"),desc:tr("legacy.write_a_short_fictional_story_with_a"),category:'Creativity',xp:30,mins:30,icon:'✍️'},
+ {"id": "adventure-city-details", "title": tr("legacy.neighbourhood_detective"), "desc": tr("legacy.find_three_unusual_details_in_a_familiar"), "category": "Creativity", "xp": 35, "mins": 35, "icon": "🔎", "adventure": true, "location": true},
+ {"id": "adventure-taste-test", "title": tr("legacy.blind_taste_challenge"), "desc": tr("legacy.with_food_you_already_have_compare_three"), "category": "Creativity", "xp": 30, "mins": 25, "icon": "🍋", "adventure": true},
+ {"id": "adventure-rally", "title": tr("legacy.rally_record"), "desc": tr("legacy.play_a_friendly_badminton_or_table_tennis"), "category": "Health", "xp": 35, "mins": 40, "icon": "🏸", "adventure": true, "location": true},
+ {"id": "adventure-movie-maker", "title": tr("legacy.one_minute_movie"), "desc": tr("legacy.create_a_tiny_silent_film_using_objects"), "category": "Creativity", "xp": 35, "mins": 40, "icon": "🎬", "adventure": true},
+ {"id": "adventure-local-explorer", "title": tr("legacy.find_a_hidden_gem"), "desc": tr("legacy.explore_a_nearby_public_park_bookstore_library"), "category": "Health", "xp": 35, "mins": 35, "icon": "🧭", "adventure": true, "location": true},
+ {"id": "adventure-mystery-chef", "title": tr("legacy.mystery_ingredient_cook_off"), "desc": tr("legacy.pick_an_ingredient_you_already_have_and"), "category": "Consistency", "xp": 35, "mins": 40, "icon": "🍳", "adventure": true},
+ {"id": "adventure-friends-quiz", "title": tr("legacy.friendship_game"), "desc": tr("legacy.create_five_funny_kind_questions_and_play"), "category": "Relationships", "xp": 30, "mins": 30, "icon": "🎲", "adventure": true},
+ {"id": "adventure-idea-lab", "title": tr("legacy.invent_something_ridiculous"), "desc": tr("legacy.spend_35_minutes_inventing_a_funny_product"), "category": "Career", "xp": 35, "mins": 35, "icon": "🚀", "adventure": true},
+ {"id": "adventure-free-day", "title": tr("legacy.zero_cost_treasure_hunt"), "desc": tr("legacy.design_a_fun_outing_or_evening_using"), "category": "Money", "xp": 30, "mins": 35, "icon": "🗺️", "adventure": true, "location": true},
 ];
 export const SIDE = [
- {id:'side-song',title:'The secret performance',desc:'Choose a song, practise it and perform it for yourself. No audience or public posting required.',category:'Creativity',xp:35,mins:25,icon:'🎵',reward:'Music Charm'},
- {id:'side-friend',title:'The friendship mission',desc:'Reconnect with someone who welcomes contact and share a good memory. A thoughtful note or journal is fine if they are unavailable.',category:'Relationships',xp:35,mins:25,icon:'🤝',reward:'Companion Bracelet'},
- {id:'side-sport',title:'Sports adventure',desc:'Try a sport or comfortable activity you enjoy. Keep the challenge fun, accessible and safe.',category:'Health',xp:40,mins:35,icon:'🏸',reward:'Trail Sneakers',location:true},
- {id:'side-create',title:'Secret artist',desc:'Make a sketch, fictional character design or a tiny comic inspired by your day.',category:'Creativity',xp:35,mins:30,icon:'🎨',reward:'Artist Pin'},
- {id:'side-cook',title:'Chef challenge',desc:'Make a simple new dish or design a recipe using ingredients you already have. Keep kitchen safety first.',category:'Consistency',xp:35,mins:35,icon:'🍳',reward:'Chef Emblem'},
- {id:'side-treasure',title:'Hidden treasures',desc:'Find five interesting objects, colours or textures in a safe familiar area. Draw or photograph only non-private objects.',category:'Creativity',xp:40,mins:30,icon:'🔎',reward:'Explorer Badge',location:true},
- {id:'side-puzzle',title:'Puzzle master',desc:'Try a challenging puzzle or build a tiny puzzle for someone who wants to play. Work at your own pace.',category:'Career',xp:40,mins:35,icon:'🧩',reward:'Puzzle Crest'},
- {id:'side-memory',title:'Memory time capsule',desc:'Create a private page about one favourite memory and one goal for the future. Proof can be a timer or a non-sensitive cover page.',category:'Relationships',xp:35,mins:25,icon:'📔',reward:'Memory Charm'},
+ {id:'side-song',title:tr("legacy.the_secret_performance"),desc:tr("legacy.choose_a_song_practise_it_and_perform"),category:'Creativity',xp:35,mins:25,icon:'🎵',reward:tr("legacy.music_charm")},
+ {id:'side-friend',title:tr("legacy.the_friendship_mission"),desc:tr("legacy.reconnect_with_someone_who_welcomes_contact_and"),category:'Relationships',xp:35,mins:25,icon:'🤝',reward:tr("legacy.companion_bracelet")},
+ {id:'side-sport',title:tr("legacy.sports_adventure"),desc:tr("legacy.try_a_sport_or_comfortable_activity_you"),category:'Health',xp:40,mins:35,icon:'🏸',reward:tr("legacy.trail_sneakers"),location:true},
+ {id:'side-create',title:tr("legacy.secret_artist"),desc:tr("legacy.make_a_sketch_fictional_character_design_or"),category:'Creativity',xp:35,mins:30,icon:'🎨',reward:tr("legacy.artist_pin")},
+ {id:'side-cook',title:tr("legacy.chef_challenge"),desc:tr("legacy.make_a_simple_new_dish_or_design"),category:'Consistency',xp:35,mins:35,icon:'🍳',reward:tr("legacy.chef_emblem")},
+ {id:'side-treasure',title:tr("legacy.hidden_treasures"),desc:tr("legacy.find_five_interesting_objects_colours_or_textures"),category:'Creativity',xp:40,mins:30,icon:'🔎',reward:tr("legacy.explorer_badge"),location:true},
+ {id:'side-puzzle',title:tr("legacy.puzzle_master"),desc:tr("legacy.try_a_challenging_puzzle_or_build_a"),category:'Career',xp:40,mins:35,icon:'🧩',reward:tr("legacy.puzzle_crest")},
+ {id:'side-memory',title:tr("legacy.memory_time_capsule"),desc:tr("legacy.create_a_private_page_about_one_favourite"),category:'Relationships',xp:35,mins:25,icon:'📔',reward:tr("legacy.memory_charm")},
 ];
 export const ALL = [...QUESTS,...SIDE];
-export const INTERESTS = [{id:'Health',icon:'💪',label:'Health & fitness'},{id:'Career',icon:'💻',label:'Career & learning'},{id:'Relationships',icon:'🤝',label:'Relationships'},{id:'Money',icon:'💰',label:'Money'},{id:'Creativity',icon:'🎨',label:'Creative time'},{id:'Consistency',icon:'🧹',label:'Daily habits'}];
+export const INTERESTS = [{id:'Health',icon:'💪',label:tr("legacy.health_fitness")},{id:'Career',icon:'💻',label:tr("legacy.career_learning")},{id:'Relationships',icon:'🤝',label:tr("legacy.relationships")},{id:'Money',icon:'💰',label:tr("legacy.money")},{id:'Creativity',icon:'🎨',label:tr("legacy.creative_time")},{id:'Consistency',icon:'🧹',label:tr("legacy.daily_habits")}];
 export function cleanInterests(input){return Array.isArray(input)?[...new Set(input.filter(v=>INTERESTS.some(i=>i.id===v)))]:[];}
 export function streak(s,key=dayKey()){
  const days=new Set(s.completions.map(c=>c.day)), cursor=new Date(key+'T12:00:00');
@@ -113,7 +114,7 @@ export function daily(s,key=dayKey()){
  const chosen=[...completed.map(id=>QUESTS.find(q=>q.id===id)).filter(Boolean),...(pinned?[pinned]:[])];
  return [...chosen,...available.filter(q=>q.id!==pinned?.id)].slice(0,3);
 }
-export function complete(s,id,method='Proof submitted',key=dayKey(),extra={}){
+export function complete(s,id,method="Proof submitted",key=dayKey(),extra={}){
  const q=ALL.find(q=>q.id===id);
  if(!q||done(s,id,key))return {ok:false,reason:'This quest is already completed or unavailable.'};
  if(!id.startsWith('side-')&&!daily(s,key).some(x=>x.id===id))return {ok:false,reason:'This quest was not selected today.'};
@@ -156,18 +157,18 @@ export function safeState(raw){
 
 // Fixed, earned, non-expiring collectibles. A reveal is a surprise presentation, not a paid draw.
 export const COLLECTIBLES = [
- {id:'first-spark',name:'First Spark',day:1,glyph:'✦',color:'#ffba73',type:'Badge'},
- {id:'trail',name:'Trail Compass',day:2,glyph:'✧',color:'#62dfbe',type:'Aura'},
- {id:'blue-hour',name:'Blue Hour',day:3,glyph:'☾',color:'#82afff',type:'Aura'},
- {id:'wildcard',name:'Wildcard',day:5,glyph:'✷',color:'#e9a2ef',type:'Badge'},
- {id:'sunrise',name:'Sunrise',day:7,glyph:'☀',color:'#ffd479',type:'Aura'},
- {id:'starlight',name:'Starlight',day:10,glyph:'✶',color:'#aebdff',type:'Badge'},
- {id:'voyager',name:'Voyager',day:14,glyph:'◇',color:'#7aebff',type:'Aura'},
- {id:'emberwing',name:'Emberwing',day:21,glyph:'✹',color:'#ff8c78',type:'Badge'},
- {id:'jade-arc',name:'Jade Arc',day:30,glyph:'❖',color:'#7fe7a4',type:'Aura'},
- {id:'night-bloom',name:'Night Bloom',day:45,glyph:'✿',color:'#d5a1ff',type:'Badge'},
- {id:'aurora',name:'Aurora',day:60,glyph:'✺',color:'#7af5df',type:'Aura'},
- {id:'life-arc',name:'LifeArc Crest',day:90,glyph:'✦',color:'#ffe4a5',type:'Badge'}
+ {id:'first-spark',name:tr("legacy.first_spark"),day:1,glyph:'✦',color:'#ffba73',type:'Badge'},
+ {id:'trail',name:tr("legacy.trail_compass"),day:2,glyph:'✧',color:'#62dfbe',type:'Aura'},
+ {id:'blue-hour',name:tr("legacy.blue_hour"),day:3,glyph:'☾',color:'#82afff',type:'Aura'},
+ {id:'wildcard',name:tr("legacy.wildcard"),day:5,glyph:'✷',color:'#e9a2ef',type:'Badge'},
+ {id:'sunrise',name:tr("legacy.sunrise"),day:7,glyph:'☀',color:'#ffd479',type:'Aura'},
+ {id:'starlight',name:tr("legacy.starlight"),day:10,glyph:'✶',color:'#aebdff',type:'Badge'},
+ {id:'voyager',name:tr("legacy.voyager"),day:14,glyph:'◇',color:'#7aebff',type:'Aura'},
+ {id:'emberwing',name:tr("legacy.emberwing"),day:21,glyph:'✹',color:'#ff8c78',type:'Badge'},
+ {id:'jade-arc',name:tr("legacy.jade_arc"),day:30,glyph:'❖',color:'#7fe7a4',type:'Aura'},
+ {id:'night-bloom',name:tr("legacy.night_bloom"),day:45,glyph:'✿',color:'#d5a1ff',type:'Badge'},
+ {id:'aurora',name:tr("legacy.aurora"),day:60,glyph:'✺',color:'#7af5df',type:'Aura'},
+ {id:'life-arc',name:tr("legacy.lifearc_crest"),day:90,glyph:'✦',color:'#ffe4a5',type:'Badge'}
 ];
 export function cleanCollection(raw){
  const claimed=Array.isArray(raw?.claimed)?[...new Set(raw.claimed.filter(id=>COLLECTIBLES.some(c=>c.id===id)))]:[];
