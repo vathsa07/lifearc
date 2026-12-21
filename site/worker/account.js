@@ -81,6 +81,9 @@ async function deleteLifeArc(db,bucket,uid){
   stmt(db,'DELETE FROM squad_proofs WHERE uid=?',uid),
   stmt(db,'DELETE FROM squad_cheers WHERE uid=?',uid),
   stmt(db,'DELETE FROM home_nooks WHERE uid=?',uid),
+  ...communityDeleteStatements(db,uid),
+  stmt(db,'DELETE FROM life_plans WHERE uid=?',uid),
+  stmt(db,'DELETE FROM life_money WHERE uid=?',uid),
   stmt(db,'DELETE FROM arc_scratch_days WHERE uid=?',uid),
   stmt(db,'DELETE FROM arc_daily WHERE uid=?',uid),
   stmt(db,'DELETE FROM arc_profiles WHERE uid=?',uid),
@@ -101,6 +104,9 @@ async function accountAPI(req,env,url){
  if(req.method==='GET'&&url.pathname==='/api/account/export'){
   const privateData=await arcSettings(db,uid);
   return json({exportedAt:new Date().toISOString(),...privateData,
+   community:await communityExport(db,uid),
+   plan:(await lifeRead(db,uid,'plan')).doc,
+   money:(await lifeRead(db,uid,'money')).doc,
    scratchDays:(await many(db,'SELECT day FROM arc_scratch_days WHERE uid=? ORDER BY day DESC',uid)).map(r=>r.day),
    wins:await many(db,'SELECT day,category,created FROM arc_daily WHERE uid=? ORDER BY day DESC',uid),
    photos:await many(db,'SELECT id,day,category,status,alias,created FROM progress_photos WHERE uid=? ORDER BY day DESC',uid),

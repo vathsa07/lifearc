@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from '../dist/server/index.js';
 class D1 {
- constructor(phase2=true){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');this.db.exec(readFileSync('drizzle/0000_squads.sql','utf8'));this.db.exec(readFileSync('drizzle/0001_daily_wins.sql','utf8'));this.db.exec(readFileSync('drizzle/0002_public_progress.sql','utf8'));this.db.exec(readFileSync('drizzle/0003_squad_adventures.sql','utf8'));this.db.exec(readFileSync('drizzle/0004_squad_homes.sql','utf8'));this.db.exec(readFileSync('drizzle/0005_arc_daily.sql','utf8'));if(phase2){this.db.exec(readFileSync('drizzle/0006_arc_social.sql','utf8'));this.db.exec(readFileSync('drizzle/0007_arc_world.sql','utf8'));this.db.exec(readFileSync('drizzle/0008_arc_scratch_calendar.sql','utf8'))}}
+ constructor(phase2=true){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');this.db.exec(readFileSync('drizzle/0000_squads.sql','utf8'));this.db.exec(readFileSync('drizzle/0001_daily_wins.sql','utf8'));this.db.exec(readFileSync('drizzle/0002_public_progress.sql','utf8'));this.db.exec(readFileSync('drizzle/0003_squad_adventures.sql','utf8'));this.db.exec(readFileSync('drizzle/0004_squad_homes.sql','utf8'));this.db.exec(readFileSync('drizzle/0005_arc_daily.sql','utf8'));if(phase2){this.db.exec(readFileSync('drizzle/0006_arc_social.sql','utf8'));this.db.exec(readFileSync('drizzle/0007_arc_world.sql','utf8'));this.db.exec(readFileSync('drizzle/0008_arc_scratch_calendar.sql','utf8'));this.db.exec(readFileSync('drizzle/0009_life_private.sql','utf8'));this.db.exec(readFileSync('drizzle/0010_life_community.sql','utf8'))}}
  prepare(q){const self=this;return {bind(...a){return {sql:q,args:a,async first(){return self.db.prepare(q).get(...a)||null},async all(){return {results:self.db.prepare(q).all(...a)}},async run(){return {meta:self.db.prepare(q).run(...a)}}}}}}
  async batch(stmts){this.db.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());this.db.exec('COMMIT');return out}catch(e){this.db.exec('ROLLBACK');throw e}}
 }
@@ -333,6 +333,8 @@ test('Phase 2 migration retains old room and collectible unlocks; public feed cu
  db.db.exec(readFileSync('drizzle/0006_arc_social.sql','utf8'));
  db.db.exec(readFileSync('drizzle/0007_arc_world.sql','utf8'));
  db.db.exec(readFileSync('drizzle/0008_arc_scratch_calendar.sql','utf8'));
+ db.db.exec(readFileSync('drizzle/0009_life_private.sql','utf8'));
+ db.db.exec(readFileSync('drizzle/0010_life_community.sql','utf8'));
  const env={DB:db,PHOTOS:{},PROGRESS_MODERATOR_EMAIL:'mod@example.invalid'};
  const call=async(path,body)=>{const h=new Headers({'oai-authenticated-user-id':'alice','oai-authenticated-user-email':'alice@example.invalid'});if(body!==undefined){h.set('Origin',origin);h.set('Content-Type','application/json')}const r=await worker.fetch(new Request(origin+path,{headers:h,method:body===undefined?'GET':'POST',body:body===undefined?undefined:JSON.stringify(body)}),env);return {status:r.status,data:await r.json()}};
  const home=(await call('/api/home')).data.squad;
@@ -412,4 +414,64 @@ test('scratch calendar: private, idempotent, reversible, valid dates, export and
  await scratch('alice',{day,scratched:true});
  assert.equal((await call('alice','/api/account/delete',{confirm:'DELETE'})).status,200);
  assert.deepEqual((await call('alice','/api/arc')).data.scratchDays,[]);
+});
+
+test('life private documents: authenticated revision checks, habits, goals, check-in, money isolation, export and account deletion',async()=>{
+ const db=new D1(),env={DB:db,PHOTOS:{}},day=new Date(Date.now()+19800000).toISOString().slice(0,10);
+ const call=async(uid,path,body,wrongOrigin=false)=>{const h=new Headers();if(uid){h.set('oai-authenticated-user-id',uid);h.set('oai-authenticated-user-email',uid+'@example.invalid')}if(body!==undefined){h.set('Origin',wrongOrigin?'https://evil.example':origin);h.set('Content-Type','application/json')}const r=await worker.fetch(new Request(origin+path,{headers:h,method:body===undefined?'GET':'POST',body:body===undefined?undefined:JSON.stringify(body)}),env);return {status:r.status,data:await r.json()}};
+ const path='/api/life/plan',money='/api/life/money',create={revision:0,name:'Read',category:'career',frequency:'daily'};
+ assert.equal((await call(null,path+'/habit-add',create)).status,401);
+ assert.equal((await call('alice',path+'/habit-add',create,true)).status,403);
+ let r=await call('alice',path+'/habit-add',create);assert.equal(r.status,200);const id=r.data.doc.habits[0].id;
+ assert.equal((await call('alice',path+'/habit-add',create)).status,409);
+ r=await call('alice',path+'/habit-check',{revision:1,id,done:true});assert.deepEqual(r.data.doc.habits[0].marks,[day]);
+ r=await call('alice',path+'/goal-add',{revision:2,name:'Learn Java',category:'career',deadline:day,steps:['Read','Practice']});assert.equal(r.data.doc.goals.length,1);
+ r=await call('alice',path+'/checkin',{revision:3,mood:'okay',progress:'steady',note:'private note'});assert.equal(r.data.doc.checkins[day].note,'private note');
+ const entry=await call('alice',money+'/transaction-add',{revision:0,type:'expense',amount:'123.45',category:'Food',day,note:'private money'});assert.equal(entry.status,200);assert.equal(entry.data.doc.transactions[0].paise,12345);
+ assert.equal((await call('bob',money)).data.doc.transactions.length,0);
+ assert.equal((await call('bob',path)).data.doc.habits.length,0);
+ assert.equal((await call('alice',path)).data.doc.transactions,undefined);
+ const exp=(await call('alice','/api/account/export')).data;assert.equal(exp.money.transactions.length,1);assert.equal(exp.plan.habits.length,1);
+ assert.equal((await call('alice','/api/account/delete',{confirm:'DELETE'})).status,200);assert.equal((await call('alice',money)).data.doc.transactions.length,0);assert.equal((await call('alice',path)).data.doc.goals.length,0);
+});
+
+test('community: pseudonyms, opt-in buddy streaks, private finance isolation, join, moderation, reactions, report, consistency rank, mute and block',async()=>{
+ const db=new D1(),env={DB:db,PHOTOS:{},PROGRESS_MODERATOR_EMAIL:'mod@example.invalid'},day=new Date(Date.now()+19800000).toISOString().slice(0,10);
+ const call=async(uid,path,body)=>{const h=new Headers();if(uid){h.set('oai-authenticated-user-id',uid);h.set('oai-authenticated-user-email',uid+'@example.invalid')}if(body!==undefined){h.set('Origin',origin);h.set('Content-Type','application/json')}const r=await worker.fetch(new Request(origin+path,{headers:h,method:body===undefined?'GET':'POST',body:body===undefined?undefined:JSON.stringify(body)}),env);return {status:r.status,data:await r.json()}};
+ const c=(u,a,b,q='')=>call(u,'/api/community'+(a?'/'+a:'')+q,b),p=(u,a,b)=>call(u,'/api/life/plan/'+a,b);
+ assert.equal((await c(null,'profile',{handle:'ghost',discoverable:true,adult:true})).status,401);
+ assert.equal((await c('alice','profile',{handle:'alice',discoverable:true})).status,400);
+ for(const uid of ['alice','bob','carol','mod'])assert.equal((await c(uid,'profile',{handle:uid,discoverable:true,adult:true})).status,200);
+ assert.equal((await c('carol','profile',{handle:'alice',discoverable:true,adult:true})).status,409);
+ assert.equal((await c('bob','profile',{handle:'bob',discoverable:false})).status,200);
+ assert.equal((await c('alice','buddy-request',{handle:'bob'})).status,404);
+ await c('bob','profile',{handle:'bob',discoverable:true});
+ let r=await c('alice','buddy-request',{handle:'bob'});assert.equal(r.status,200);const id=r.data.buddies[0].id;
+ assert.equal((await c('alice','buddy-respond',{id,accept:true})).status,403);
+ assert.equal((await c('carol','buddy-respond',{id,accept:true})).status,404);
+ r=await c('bob','buddy-respond',{id,accept:true});assert.equal(r.data.buddies[0].status,'accepted');
+ let h=await p('alice','habit-add',{revision:0,name:'PRIVATE habit 123456',category:'money',frequency:'daily'});const hid=h.data.doc.habits[0].id;
+ h=await p('alice','habit-check',{revision:1,id:hid,done:true});
+ assert.equal((await c('bob')).data.buddies[0].streaks.length,0);
+ await p('alice','habit-visibility',{revision:2,id:hid,visibility:'buddies'});
+ await call('alice','/api/life/money/transaction-add',{revision:0,type:'expense',amount:'98765.43',category:'Food',day,note:'SECRET_MONEY'});
+ r=await c('bob');assert.deepEqual(r.data.buddies[0].streaks,[{category:'money',frequency:'daily',streak:1}]);assert.ok(!JSON.stringify(r.data).includes('PRIVATE habit'));assert.ok(!JSON.stringify(r.data).includes('SECRET_MONEY'));
+ await c('alice','cheer',{id,message:'You’ve got this!'});assert.equal((await c('bob')).data.incoming.length,1);
+ const q='?group=career';await c('alice','group-join',{group:'career'},q);await c('bob','group-join',{group:'career'},q);
+ r=await c('alice','group-post',{group:'career',body:'Completed a lesson',visibility:'group'},q);assert.equal(r.status,200);const post=r.data.group.posts[0].id;assert.equal(r.data.group.posts[0].status,'pending');
+ assert.equal((await c('bob',null,undefined,q)).data.group.posts.length,0);
+ assert.equal((await c('bob','moderate',{id:post,decision:'approve'},q)).status,403);
+ assert.equal((await c('mod','moderate',{id:post,decision:'approve'},q)).status,200);
+ assert.equal((await c('bob',null,undefined,q)).data.group.posts.length,1);assert.equal((await c('carol',null,undefined,q)).data.group.posts.length,0);
+ assert.equal((await c('bob','group-react',{id:post,emoji:'❤️'},q)).status,200);
+ assert.equal((await c('carol','report',{id:post,scope:'post',reason:'spam'},q)).status,404);
+ assert.equal((await c('bob','report',{id:post,scope:'post',reason:'spam'},q)).status,200);assert.equal((await c('mod')).data.moderation.reports.length,1);
+ await c('alice','group-post',{group:'career',body:'Only my note',visibility:'only me'},q);assert.equal((await c('bob',null,undefined,q)).data.group.posts.length,1);
+ const cq='?challenge=focus';await c('alice','challenge-join',{challenge:'focus',visible:true},cq);await c('bob','challenge-join',{challenge:'focus',visible:false},cq);await c('alice','challenge-check',{challenge:'focus',done:true},cq);await c('alice','challenge-check',{challenge:'focus',done:true},cq);await c('bob','challenge-check',{challenge:'focus',done:true},cq);
+ r=await c('bob',null,undefined,cq);assert.equal(r.data.challenge.days.length,1);assert.deepEqual(r.data.challenge.leaderboard,[{handle:'alice',days:1,rank:1,mine:false}]);
+ await c('bob','mute',{handle:'alice'},q);assert.equal((await c('bob',null,undefined,q)).data.group.posts.length,0);
+ await c('bob','unmute',{handle:'alice'},q);assert.equal((await c('bob',null,undefined,q)).data.group.posts.length,1);
+ await c('bob','block',{handle:'alice'},q);assert.equal((await c('alice')).data.buddies.length,0);assert.equal((await c('bob',null,undefined,q)).data.group.posts.length,0);
+ assert.equal((await c('alice','buddy-request',{handle:'bob'})).status,404);
+ assert.equal((await call('alice','/api/account/delete',{confirm:'DELETE'})).status,200);assert.equal((await c('alice')).data.profile,null);
 });
