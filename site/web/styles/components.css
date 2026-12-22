@@ -43,6 +43,7 @@ label:has(>.ui-toggle){min-height:var(--tap);align-items:center}
 .brand>span:last-child>span{color:var(--text)}
 .brandmark{background:var(--primary);color:var(--on-primary);width:32px;height:32px;border-radius:var(--r8);box-shadow:none}
 .brandmark .ui-icon{width:20px;height:20px}
+.brandmark.brand-logo{display:block;object-fit:contain;padding:0;background:none;flex:0 0 32px}
 .bottom.ui-tabs,.bottom{display:flex;position:fixed;left:50%;right:auto;transform:translateX(-50%);width:min(100%,var(--content));bottom:0;z-index:5;padding:var(--s8) var(--s16) calc(var(--s8) + env(safe-area-inset-bottom));gap:var(--s4);background:var(--panel)!important;border-top:1px solid var(--line);box-shadow:none;backdrop-filter:none}
 .bottom button{display:grid;justify-items:center;align-content:center;flex:1;min-width:0;min-height:48px;gap:var(--s4);padding:var(--s4);border-radius:var(--r8);background:transparent;color:var(--muted);font-size:var(--f12);font-weight:600}
 .bottom button.active,.bottom button[aria-current=page]{background:var(--panel2)!important;color:var(--accent)!important}

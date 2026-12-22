@@ -72,9 +72,11 @@ test('welcome page is branded, mobile-friendly, and preserves protected form beh
  assert.match(markup,/<html lang="en" data-theme="dark">/);
  assert.match(markup,/\/styles\/auth\.css/);
  assert.match(markup,/\/adventure-cover\.webp/);
- assert.match(markup,/\/icon\.png/);
+ assert.match(markup,/\/lifearc-mark-192\.png/);
  assert.match(markup,/Do one real thing a day/);
  assert.match(markup,/class="auth-features"/);
+ assert.match(markup,/Example week/);
+ assert.equal((markup.match(/class="auth-day-logged"/g)||[]).length,3);
  assert.ok((markup.match(/<svg /g)||[]).length>=5);
  assert.match(markup,/<form method="post" action="\/auth\/google"/);
  assert.match(markup,/type="checkbox" name="adult" value="yes" required/);
@@ -83,7 +85,7 @@ test('welcome page is branded, mobile-friendly, and preserves protected form beh
  assert.match(page.headers.get('Content-Security-Policy'),/img-src 'self'/);
  assert.equal(page.headers.get('Referrer-Policy'),'same-origin');
  assert.match(page.headers.get('Cache-Control'),/no-store/);
- for(const [path,mime] of [['/styles/tokens.css','text/css'],['/styles/auth.css','text/css'],['/adventure-cover.webp','image/webp'],['/icon.png','image/png']]){
+ for(const [path,mime] of [['/styles/tokens.css','text/css'],['/styles/auth.css','text/css'],['/adventure-cover.webp','image/webp'],['/lifearc-mark-192.png','image/png']]){
   const asset=await h.req(path);
   assert.equal(asset.status,200,path);
   assert.ok(asset.headers.get('Content-Type').startsWith(mime),path);
@@ -95,6 +97,39 @@ test('welcome page is branded, mobile-friendly, and preserves protected form beh
  const err=await h.req('/auth/google',{form:{adult:'no'}});
  assert.equal(err.status,400);
  assert.match(await err.text(),/Return to LifeArc/);
+});
+
+test('signed-out and signed-in LifeArc declare install metadata and correctly sized artwork',async()=>{
+ const h=harness();
+ const prelogin=await h.req('/');
+ const before=await prelogin.text();
+ const {session}=await h.login('pwa-test');
+ const after=await (await h.req('/',{cookie:session})).text();
+ for(const markup of [before,after]){
+  assert.match(markup,/rel="manifest" href="(?:\.\/|\/)manifest\.webmanifest"/);
+  assert.match(markup,/rel="apple-touch-icon" sizes="180x180" href="\/lifearc-mark-180\.png"/);
+  assert.match(markup,/name="apple-mobile-web-app-capable" content="yes"/);
+  assert.match(markup,/name="apple-mobile-web-app-title" content="LifeArc"/);
+ }
+ assert.match(prelogin.headers.get('Content-Security-Policy'),/manifest-src 'self'/);
+ const res=await h.req('/manifest.webmanifest'),manifest=await res.json();
+ assert.equal(res.status,200);
+ assert.equal(manifest.display,'standalone');
+ assert.equal(manifest.start_url,'/');
+ assert.equal(manifest.scope,'/');
+ assert.equal(manifest.id,'/');
+ assert.ok(manifest.icons.some(i=>i.sizes==='512x512'&&i.purpose.includes('maskable')));
+ for(const size of [180,192,512]){
+  const img=await h.req('/lifearc-mark-'+size+'.png');
+  assert.equal(img.status,200);
+  assert.match(img.headers.get('Content-Type'),/^image\/png/);
+  const buf=Buffer.from(await img.arrayBuffer());
+  assert.equal(buf.readUInt32BE(16),size);
+  assert.equal(buf.readUInt32BE(20),size);
+ }
+ const appSource=await (await h.req('/app.js')).text(),sw=await (await h.req('/sw.js')).text();
+ assert.match(appSource,/class="brandmark brand-logo" src="\/lifearc-mark-192\.png"/);
+ for(const size of [180,192,512])assert.ok(sw.includes('lifearc-mark-'+size+'.png'));
 });
 
 test('Google callback verifies signature, nonce, audience and email; state is one-time',async()=>{

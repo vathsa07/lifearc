@@ -11,7 +11,7 @@ for(const [path,[mime,encoded]] of Object.entries(assets)){
  if(path==='/copy/en.js')source=source.replaceAll('Sign in with ChatGPT','Sign in with Google').replaceAll('ChatGPT account','Google account').replaceAll('ChatGPT identity','Google identity');
  if(path==='/index.html')source=source.replace('data-lifearc-mode="local"','data-lifearc-mode="local" data-lifearc-auth="google"');
  // Do not cache authenticated navigation HTML or an unauthenticated login page.
- if(path==='/sw.js')source=source.replace(/const cacheName='[^']+'/,"const cacheName='lifearc-cloudflare-v1'").replace("'./','./index.html',",'');
+ if(path==='/sw.js')source=source.replace(/const cacheName='[^']+'/,"const cacheName='lifearc-cloudflare-v2'").replace("'./','./index.html',",'');
  assets[path]=[mime,Buffer.from(source).toString('base64')];
 }
 assets['/cloudflare-session.js']=['text/javascript; charset=utf-8',readFileSync('cloudflare/session.js').toString('base64')];

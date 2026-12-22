@@ -44,7 +44,7 @@ const date=()=>serverMode?(serverDay||indiaDate()):dayKey();
 const nav=[['today','House',tr("common.today")],['progress','ChartNoAxesColumnIncreasing',tr("common.progress")],['guild','Users',tr("common.crew")],['me','UserRound',tr("common.character")]];
 function save(){if(serverMode)return true;try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch{toast(tr("errors.common_storage_is_unavailable_progress_can_only_be"));return false}}
 function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),3200)}
-function brand(){return ("<div class=\"brand arc2-brand\"><span class=\"brandmark\" aria-hidden=\"true\">✦</span><span>"+tr("common.life")+"<span>"+tr("common.arc")+"</span></span></div>")}
+function brand(){return '<div class="brand arc2-brand"><img class="brandmark brand-logo" src="/lifearc-mark-192.png" alt="" width="32" height="32"><span>'+tr("googleAuth.brand")+'</span></div>'}
 function navHTML(cls){const group=({plan:'progress',calendar:'progress',history:'progress',community:'guild',growth:'today',world:'me',adventure:'guild',wins:'guild','shared-home':'guild',home:'me',hero:'me',season:'me',profile:'settings',extras:'settings'})[tab]||tab;return tabBar(cls,tr('common.main_navigation'),nav.map(([id,name,n])=>'<button data-nav="'+id+'" '+(group===id?'class="active" aria-current="page"':'')+'><span class="glyph" aria-hidden="true">'+icon(name)+'</span><span>'+n+'</span></button>').join(''))}
 
 function avatar(form=stats(state,date()).form,style=identity().avatar,presentation=presentationOf(identity().characterPresentation)){

@@ -67,3 +67,17 @@ only same-origin artwork is allowed by the content security policy. The
 welcome CSS is separate from the authenticated application's bundle and
 introduces no new assets, fonts, libraries, network requests to third-party
 asset providers, or analytics.
+
+### LifeArc identity and installation
+
+The original LifeArc mark is a rising arc with a dot: progress made one step
+at a time. Its editable source is `brand/lifearc-mark.svg`. Exported 180,
+192 and 512 px PNGs are provided for iOS Home Screen, favicon, and PWA icons.
+Both signed-out and signed-in documents declare the manifest and Apple
+touch icon; the signed-in header and welcome page use the same mark.
+Previous icon files remain available for old links. The new icon filenames
+avoid serving stale artwork. The welcome's example calendar is explicitly
+labeled as a sample, not an account's progress. No account logic or data
+is changed. Actual Home Screen installation should be verified on iOS
+Safari and Android Chrome; an earlier installed shortcut may retain its
+old artwork until it is re-added.
