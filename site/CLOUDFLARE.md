@@ -116,3 +116,6 @@ that runs `npm run configure:cloudflare -- "$PILOT_ORIGIN" "$PILOT_DB_ID"` befor
 Cloudflare build settings. Use `npx wrangler deploy` as deploy command and disable
 other-branch preview builds. Initialize the D1 migrations separately before live
 sign-in. Never commit secrets or account-specific config to Git.
+
+### v2.8 additive migration
+Before deploying the Crew Instants release, apply `drizzle/0013_crew_instants.sql` to the independent pilot D1 database only. It is idempotent and does not alter any prior migration or table. No R2 activation or paid AI services are required. For a configured `PROGRESS_MODERATOR_EMAIL`, the reported Instants queue is available to that moderator from Crew. Keep the original public-photo manual review unchanged.

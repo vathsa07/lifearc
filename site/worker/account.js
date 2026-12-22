@@ -110,6 +110,7 @@ async function accountAPI(req,env,url){
    scratchDays:(await many(db,'SELECT day FROM arc_scratch_days WHERE uid=? ORDER BY day DESC',uid)).map(r=>r.day),
    wins:await many(db,'SELECT day,category,created FROM arc_daily WHERE uid=? ORDER BY day DESC',uid),
    photos:await many(db,'SELECT id,day,category,status,alias,created FROM progress_photos WHERE uid=? ORDER BY day DESC',uid),
+   crewInstants:await instantExport(db,uid),
    circleWins:await many(db,'SELECT day,category,deleted,created FROM daily_wins WHERE uid=? ORDER BY day DESC',uid),
    adventureCheckins:await many(db,'SELECT day,mood,deleted,created FROM adventure_checkins WHERE uid=? ORDER BY day DESC',uid),
    squadProofs:await many(db,'SELECT week,quest,created FROM squad_proofs WHERE uid=? ORDER BY created DESC',uid),

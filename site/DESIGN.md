@@ -120,3 +120,9 @@ release. The pilot still lacks public photo upload while R2 is unavailable.
 - Mini-game artwork uses four modest semantic accent colours; selected tabs have a clear filled state. Game styles use stable identifiers independent of copy.
 - The native image picker offers camera/gallery choices through one existing input; the browser controls the system UI. Existing required proof, private image processing and moderation remain in place.
 - Map is paused. City and home features are hidden from primary navigation; earned city/home content remains accessible in Settings > Archived extras. Audio is deferred to the next version.
+
+### Crew Instants and Arc Buddy — v2.8
+- One crew-only photo and one optional 15-second voice note per person per India calendar day. A friendship streak advances only on dates both current crew members posted an active photo; audio never advances it. No posting pressure or lost-streak notifications.
+- Media uses bounded private D1 rows for the free pilot, not a new R2 subscription. Media access expires after 24 hours and physical cleanup runs on Instant requests. Reported media may be held up to seven days for moderator review; retained receipt metadata supports streaks. Leaving the crew removes its member-scoped Instants via foreign-key cascades; account export includes receipt metadata.
+- Reports immediately hide the update pending manual review. Moderator decisions use the existing configured moderator identity. Public feed preapproval remains unchanged. No automated NSFW classifier or automatic ban is claimed.
+- Arc Buddy is an original animated, rule-based voice/text helper; no paid LLM or external chatbot service. It prepares existing private forms, never silently saves them. Browser speech recognition is optional and may use the browser's service; unsupported devices use typed input. Voice notes use MediaRecorder with explicit permission and preview before sending.

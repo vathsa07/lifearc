@@ -1,0 +1,33 @@
+/* Arc Buddy: original amber companion, compact and unobtrusive on Progress. */
+.assistant-launch{display:flex;align-items:center;gap:var(--s12);border:1px solid var(--surface-line);background:var(--panel);color:var(--text);padding:var(--s12);border-radius:var(--r16);width:100%;text-align:left;margin-bottom:var(--s12);min-height:76px}
+.assistant-launch>span:nth-child(2){flex:1;min-width:0}
+.assistant-launch strong,.assistant-launch small{display:block}
+.assistant-launch small,.assistant-head small{color:var(--muted);font-size:var(--f12);margin-top:var(--s4)}
+.assistant-mic-icon{display:grid;place-items:center;background:var(--primary);color:var(--on-primary);width:44px;height:44px;border-radius:var(--r8);flex:none}
+.arc-buddy{position:relative;display:grid;place-items:center;width:52px;height:52px;flex:none;border-radius:var(--r16);background:var(--game-orange-bg);overflow:hidden}
+.arc-buddy-face{position:relative;display:flex;justify-content:center;align-items:center;gap:6px;background:#ffb66f;border:2px solid #d58a4c;border-radius:13px 13px 16px 16px;width:36px;height:30px;box-shadow:inset 0 -3px 0 #e6a35e;margin-top:6px}
+.arc-buddy-face i{display:block;width:5px;height:7px;background:#382518;border-radius:4px;transform-origin:center;animation:arc-blink 6s infinite}
+.arc-buddy-face b{position:absolute;bottom:5px;left:calc(50% - 3px);width:6px;height:3px;border-bottom:2px solid #382518;border-radius:0 0 7px 7px}
+.arc-buddy-antenna{position:absolute;top:5px;left:calc(50% - 1px);width:2px;height:10px;background:#d58a4c}
+.arc-buddy-antenna:before{content:"";position:absolute;top:-1px;left:-3px;background:#ffdc9f;width:8px;height:8px;border-radius:50%;border:1px solid #d58a4c}
+.arc-buddy-large{width:64px;height:64px}
+.arc-buddy-large .arc-buddy-face{transform:scale(1.15)}
+@keyframes arc-blink{0%,44%,48%,100%{transform:scaleY(1)}46%{transform:scaleY(.15)}}
+.assistant-dialog{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:var(--r16);width:min(calc(100% - 24px),460px);max-height:90dvh;overflow:auto;padding:var(--s16)}
+.assistant-dialog::backdrop{background:#0009}
+.assistant-head{display:flex;align-items:center;gap:var(--s12);margin-bottom:var(--s16)}
+.assistant-head>div{flex:1}.assistant-head h2{margin:0;font-size:var(--f24)}
+.assistant-dialog>p{margin:var(--s8) 0}
+.assistant-form textarea{width:100%;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:var(--r8);padding:var(--s12)}
+.assistant-buttons{display:grid;grid-template-columns:1fr 1.3fr;gap:var(--s8);margin-top:var(--s12)}
+.assistant-buttons button{display:flex;gap:var(--s8);align-items:center;justify-content:center;min-height:var(--tap)}
+.assistant-privacy{font-size:var(--f12);color:var(--muted)}
+.assistant-status{font-weight:600;color:var(--accent);font-size:var(--f14)}
+.assistant-preview{padding:var(--s12);background:var(--panel2);border:1px solid var(--success);border-radius:var(--r16);margin-top:var(--s12)}
+.assistant-preview p{margin:var(--s8) 0;overflow-wrap:anywhere}.assistant-preview button{width:100%}
+.assistant-examples{display:grid;gap:var(--s8);margin-top:var(--s16)}
+.assistant-examples button{text-align:left;min-height:var(--tap);font-size:var(--f14)}
+.assistant-dialog.listening .arc-buddy-face b{height:6px;border:2px solid #382518;border-radius:50%;animation:arc-speak .8s ease-in-out infinite alternate}
+@keyframes arc-speak{from{transform:scaleY(.5)}to{transform:scaleY(1)}}
+.assistant-dialog.listening [data-assistant=mic]{border-color:var(--success);color:var(--success)}
+@media(prefers-reduced-motion:reduce){.arc-buddy-face i,.assistant-dialog.listening .arc-buddy-face b{animation:none}}

@@ -195,6 +195,7 @@ export default {async fetch(req,env){
  if(url.pathname==='/api/home'||url.pathname.startsWith('/api/home/'))return await homeAPI(req,env,url);
  if(url.pathname==='/api/adventures'||url.pathname.startsWith('/api/adventures/'))return await adventuresAPI(req,env,url);
  if(url.pathname==='/api/progress'||url.pathname.startsWith('/api/progress/'))return await progressAPI(req,env,url);
+ if(url.pathname==='/api/instants'||url.pathname.startsWith('/api/instants/'))return await instantsAPI(req,env,url);
  if(url.pathname==='/api/wins'||url.pathname.startsWith('/api/wins/'))return await winsAPI(req,env.DB,url);
  if(url.pathname==='/api/squads'||url.pathname.startsWith('/api/squads/'))return await squadAPI(req,env.DB,url);
  if(req.method!=='GET'&&req.method!=='HEAD')return err('Not found.',404);

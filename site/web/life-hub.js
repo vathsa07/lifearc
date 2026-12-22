@@ -108,3 +108,37 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button[data-li
  else if(a==='share-goal'){const g=state('plan').goals.find(x=>x.id===id);if(g&&g.steps.every(s=>s.done))document.dispatchEvent(new CustomEvent('life-share-habit',{detail:{goal:true}}))}
  else if(a==='share-habit'){const h=state('plan').habits.find(h=>h.id===id);if(h)document.dispatchEvent(new CustomEvent('life-share-habit',{detail:{name:h.name,category:h.category,streak:lifeStreak(h,today()).streak,frequency:h.frequency,visibility:h.visibility}}))}
 });
+
+
+// Arc buddy only opens and pre-fills the normal, reviewable private form.
+// It never invokes mutate() or creates a record itself.
+export async function lifeAssistantDraft(draft){
+ const expected=({expense:'money',income:'money',money:'money',habit:'habits',habits:'habits',goal:'goals',goals:'goals',checkin:'checkin'})[draft.type];
+ if(!expected||kind!==expected)return false;
+ await refreshLife();
+ if(kind!==expected||!document.querySelector('#life-body')||!['account','device'].includes(mode)||!states[active()])return false;
+ if(['habits','goals','money'].includes(draft.type))return true;
+ let f;
+ if(draft.type==='expense'||draft.type==='income'){
+  transaction();f=modal.querySelector('form');
+  const type=f.elements.type;type.value=draft.type;type.dispatchEvent(new Event('change',{bubbles:true}));
+  if(draft.amount)f.elements.amount.value=draft.amount;
+  if([...f.elements.category.options].some(o=>o.value===draft.category))f.elements.category.value=draft.category;
+  f.elements.note.value=draft.note||'';
+ }else if(draft.type==='habit'){
+  addHabit();f=modal.querySelector('form');
+  f.elements.name.value=draft.name||'';
+  if(LIFE_CATEGORIES.includes(draft.category))f.elements.category.value=draft.category;
+  f.elements.frequency.value=draft.frequency==='weekly'?'weekly':'daily';
+  f.elements.frequency.dispatchEvent(new Event('change',{bubbles:true}));
+ }else if(draft.type==='goal'){
+  addGoal();f=modal.querySelector('form');f.elements.name.value=draft.name||'';
+  if(LIFE_CATEGORIES.includes(draft.category))f.elements.category.value=draft.category;
+ }else if(draft.type==='checkin'){
+  f=document.querySelector('[data-life-form=checkin]');if(!f)return false;
+  if(draft.mood){const radio=[...f.querySelectorAll('[name=mood]')].find(n=>n.value===draft.mood);if(radio)radio.checked=true}
+  if(draft.progress)f.elements.progress.value=draft.progress;
+  if(draft.note)f.elements.note.value=draft.note;
+ }
+ return !!f;
+}
