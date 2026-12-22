@@ -5,7 +5,7 @@ if(!origin||!/^https:\/\/[a-z0-9.-]+\.workers\.dev$/.test(origin)||!/^([0-9a-f]{
 }
 if(existsSync('wrangler.jsonc')){console.error('wrangler.jsonc already exists. Review it before changing settings.');process.exit(1)}
 const settings={
- name:'lifearc-pilot',main:'cloudflare-build/worker.js',compatibility_date:'2026-12-22',workers_dev:true,
+ name:'lifearc-pilot',main:'cloudflare-build/worker.js',compatibility_date:'2026-12-22',workers_dev:true,preview_urls:false,keep_vars:true,
  assets:{directory:'./cloudflare-build/public',binding:'PUBLIC_ASSETS',html_handling:'none',run_worker_first:true},
  vars:{APP_ORIGIN:origin,PILOT_MAX_USERS:'100'},
  d1_databases:[{binding:'DB',database_name:'lifearc-pilot-db',database_id:databaseId,migrations_dir:'drizzle'}],
