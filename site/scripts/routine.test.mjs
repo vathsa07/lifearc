@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {lifePlanDefault,lifePlanChange,routineToday,routineDue,routineClock,routinePart,routineNext} from '../web/life-rules.js';
+import {routinePage,routineForm,routineCalendar,routineEntry} from '../web/routine-ui.js';
+const day='2026-12-23',add=(doc,id,fields={},date=day)=>lifePlanChange(doc,'routine-add',{name:'Study',time:'06:30',schedule:'daily',reminder:true,...fields},date,id);
+const at=(date,time)=>Date.parse(date+'T'+time+':00+05:30');
+test('old personal plans keep existing data, routine tasks sort by time and repeat on selected days',()=>{
+ const original=lifePlanDefault();delete original.routine;
+ let d=add(original,'a',{time:'21:30',name:'Sleep'});
+ d=add(d,'b',{time:'06:30',schedule:'weekdays'});
+ d=add(d,'c',{time:'16:00',schedule:'weekends'});
+ d=add(d,'d',{time:'12:00',schedule:'once',day:'2026-12-24'});
+ assert.equal(original.routine,undefined);
+ assert.deepEqual(d.habits,original.habits);
+ assert.deepEqual(routineToday(d,day).tasks.map(t=>t.id),['b','a']);
+ assert.deepEqual(routineToday(d,'2026-12-24').tasks.map(t=>t.id),['b','d','a']);
+ assert.deepEqual(routineToday(d,'2026-12-26').tasks.map(t=>t.id),['c','a']);
+ assert.equal(routineNext(d.routine.find(t=>t.id==='c'),at(day,'20:00')),'2026-12-26');
+ assert.deepEqual(['06:00','14:00','18:00','22:00'].map(routinePart),['morning','afternoon','evening','night']);
+});
+test('completion is idempotent, reversible and resets naturally on the next India day; editing retains history',()=>{
+ let d=add(lifePlanDefault(),'a');
+ const check=(doc,done,date=day)=>lifePlanChange(doc,'routine-check',{id:'a',done},date);
+ d=check(check(d,true),true);
+ assert.equal(routineToday(d,day).done,1);
+ assert.equal(d.routine[0].marks.length,1);
+ assert.equal(routineToday(d,'2026-12-24').done,0);
+ d=lifePlanChange(d,'routine-edit',{id:'a',name:'Read',time:'09:00',schedule:'daily',reminder:false},day);
+ assert.equal(d.routine[0].name,'Read');assert.equal(routineToday(d,day).done,1);
+ d=check(d,false);assert.equal(routineToday(d,day).done,0);
+ d=lifePlanChange(d,'routine-remove',{id:'a'},day);assert.equal(d.routine.length,0);
+});
+test('invalid schedules, dates, task fields and checking unscheduled tasks are rejected',()=>{
+ const d=lifePlanDefault();
+ for(const b of [{time:'24:00'},{name:''},{reminder:'yes'},{schedule:'bad'},{schedule:'once',day:'2026-12-22'},{schedule:'once',day:'2027-12-24'}])assert.throws(()=>add(d,'a',b));
+ const weekend=add(d,'a',{schedule:'weekends'});assert.throws(()=>lifePlanChange(weekend,'routine-check',{id:'a',done:true},day));
+ let full=d;for(let i=0;i<40;i++)full=add(full,String(i));assert.throws(()=>add(full,'extra'));
+});
+test('reminders use IST, skip disabled and completed tasks, only fire within 15 minutes',()=>{
+ let d=add(lifePlanDefault(),'a',{time:'00:05'});
+ d=add(d,'b',{time:'00:05',reminder:false});
+ assert.deepEqual(routineClock(at(day,'00:05')),{day,time:'00:05'});
+ assert.equal(routineDue(d,at(day,'00:04')).length,0);
+ assert.deepEqual(routineDue(d,at(day,'00:05')).map(t=>t.id),['a']);
+ assert.equal(routineDue(d,at(day,'00:20')).length,0);
+ d=lifePlanChange(d,'routine-check',{id:'a',done:true},day);
+ assert.equal(routineDue(d,at(day,'00:10')).length,0);
+});
+test('calendar uses UTC-equivalent India time, adjusts weekday before 05:30 and escapes task text',()=>{
+ let d=add(lifePlanDefault(),'a',{time:'04:30',schedule:'weekdays',name:'Gym, then; read \\ notes'});
+ d=add(d,'b',{time:'08:00',schedule:'once',day:'2026-12-24'});
+ d=add(d,'c',{reminder:false});
+ const calendar=routineCalendar(d.routine,at(day,'01:00'));
+ assert.match(calendar,/DTSTART:20261222T230000Z/);
+ assert.match(calendar,/RRULE:FREQ=WEEKLY;BYDAY=SU,MO,TU,WE,TH/);
+ assert.match(calendar,/DTSTART:20261224T023000Z/);
+ assert.match(calendar,/SUMMARY:Gym\\, then\\; read \\\\ notes/);
+ assert.equal((calendar.match(/BEGIN:VEVENT/g)||[]).length,2);
+ assert.match(calendar,/CLASS:PRIVATE/);assert.match(calendar,/TRIGGER:PT0M/);
+ assert.ok(!calendar.includes('UID:c@'));
+ assert.ok(!routineCalendar(d.routine,at('2026-12-25','09:00')).includes('UID:b@'));
+ const long=add(lifePlanDefault(),'long',{name:'ಅ'.repeat(80)});assert.ok(routineCalendar(long.routine,at(day,'01:00')).split('\r\n').every(l=>Buffer.byteLength(l)<=75));
+});
+test('routine timeline and form are accessible, date scoped and escaped',()=>{
+ const d=add(lifePlanDefault(),'a',{name:'<img src=x onerror=alert(1)>',time:'06:00'});
+ const html=routinePage(d,day);
+ assert.ok(html.includes('data-part="morning"'));
+ assert.ok(html.includes('aria-pressed="false"'));
+ assert.ok(html.includes('data-life="routine-check"'));
+ assert.ok(html.includes('&lt;img'));assert.ok(!html.includes('<img'));
+ assert.ok(routineEntry(d,day).includes('0 of 1 tasks done today'));
+ assert.ok(routineForm(d.routine[0],day).includes('name="reminder" checked'));
+});

@@ -131,3 +131,24 @@ release. The pilot still lacks public photo upload while R2 is unavailable.
 - Today starts with the existing three rotating ideas and surprise activity. Progress, Crew and Character still use the same tab bar; game access flags and previous daily win, focus, week, reward and crew tools are retained below the Ideas section. Quest card actions use a stable grid and nonwrapping labels, including a two-row narrow-phone layout.
 - Google-pilot app rendering waits for the authenticated account snapshot, matches its opaque key to the server-provided document identity, and mirrors the confirmed saved name and appearance for legacy prefill consumers. Explicit profile edits persist the name; a mismatch offers the existing profile editor rather than overwriting a cloud nickname from untrusted local state. Google authentication and all existing migrations are unchanged.
 - Metro puzzle uses contrasting playable tiles, ticket and station icons, a move/ticket counter, a shortest-route target, undo and replay. Practice never duplicates the saved daily result. Automated click-flow and 365-board route tests cover the rules and rendering.
+
+### 2.9 — Personal routine
+Progress → Routine and the Today shortcut use a private day timeline grouped by
+morning, afternoon, evening and night. Each task has a name, India-time start,
+repeat schedule (daily, weekdays, weekends or one-time), and optional reminder.
+Today’s completion is independently reversible and uses the India day boundary.
+No XP, wins, streaks or social feed changes. Other-day tasks are available for
+editing/deleting. The existing revision-checked plan JSON stores tasks, with
+40 tasks and up to 366 completion dates per task; legacy plans need no migration.
+Existing account export and deletion include routines automatically. Guest and
+account plans remain separate; the independent pilot also verifies the returned
+private account key against the signed-in document.
+While visible, LifeArc shows a recent due-task toast once per task/day per
+browser session. Background push is not enabled. Calendar download generates
+private .ics events and display alarms; the user must import them into their
+calendar, allow calendar alerts, and manually update/remove imported events
+when a task changes. No paid service, calendar account linking, or notification
+permission request. Calendar providers may sync event names according to the
+user’s settings. The download handles India-time to UTC conversion, including
+weekday shifts before 05:30. Automated tests cover schedules, duplicate checks,
+editing, legacy data, calendar escaping, date rollover, isolation and export.

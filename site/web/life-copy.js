@@ -1,7 +1,7 @@
 import {t as tr} from './copy/index.js';
 // Language-ready labels: translate this dictionary, not the domain rules.
 export const LIFE_COPY={
- tabs:{habits:tr("progress.habits_2"),goals:tr("progress.goals"),checkin:tr("progress.check_in_2"),money:tr("progress.money")},
+ tabs:{routine:tr("routine.tab"),habits:tr("progress.habits_2"),goals:tr("progress.goals"),checkin:tr("progress.check_in_2"),money:tr("progress.money")},
  category:{health:tr("progress.health"),career:tr("progress.career"),relationships:tr("progress.relationships"),money:tr("progress.money")},
  categoryIcon:{health:'♥',career:'↗',relationships:'♡',money:'₹'},
  moods:{great:tr("progress.great"),good:tr("progress.good"),okay:tr("progress.okay"),low:tr("progress.low"),rough:tr("progress.rough")},

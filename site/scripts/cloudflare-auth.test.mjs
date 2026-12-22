@@ -189,3 +189,21 @@ test('two Google identities have separate account nicknames and document-bound o
  assert.equal(accountProfile({name:'Alice'},null,true).name,'');
  assert.equal(accountProfile({name:'Alice'},null,false).name,'Alice');
 });
+
+test('routine tasks sync privately across sessions, never cross accounts, and export/delete with the existing plan',async()=>{
+ const h=harness(),a=(await h.login('routine-owner')).session,a2=(await h.login('routine-owner')).session,b=(await h.login('routine-other')).session;
+ const initial=await h.req('/api/life/plan',{cookie:a}).then(x=>x.json());
+ const added=await h.req('/api/life/plan/routine-add',{cookie:a,body:{revision:initial.revision,name:'Private routine at 6',time:'06:00',schedule:'daily',reminder:true}});
+ assert.equal(added.status,200,await added.clone().text());
+ const saved=await added.json(),id=saved.doc.routine[0].id;
+ assert.equal((await h.req('/api/life/plan',{cookie:b}).then(x=>x.json())).doc.routine.length,0);
+ const same=await h.req('/api/life/plan',{cookie:a2}).then(x=>x.json());assert.equal(same.doc.routine[0].name,'Private routine at 6');
+ const attack=await h.req('/api/life/plan/routine-check',{cookie:b,body:{revision:0,id,done:true}});assert.equal(attack.status,400);
+ const mark=await h.req('/api/life/plan/routine-check',{cookie:a2,body:{revision:saved.revision,id,done:true}});
+ assert.equal(mark.status,200,await mark.clone().text());assert.equal((await mark.json()).doc.routine[0].marks.length,1);
+ assert.equal((await h.req('/api/life/plan/routine-check',{cookie:a,body:{revision:saved.revision,id,done:false}})).status,409);
+ assert.equal((await h.req('/api/account/export',{cookie:a}).then(x=>x.json())).plan.routine[0].id,id);
+ assert.equal((await h.req('/api/account/export',{cookie:b}).then(x=>x.json())).plan.routine.length,0);
+ assert.equal((await h.req('/api/account/delete',{cookie:a,body:{confirm:'DELETE'}})).status,200);
+ assert.equal(h.env.DB.db.prepare('SELECT count(*) AS n FROM life_plans').get().n,0);
+});

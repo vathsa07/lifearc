@@ -1,0 +1,47 @@
+/* A private chronological routine. Uses existing LifeArc theme and spacing tokens. */
+.routine-entry{display:flex;align-items:center;gap:var(--s12);text-align:left;width:100%;padding:var(--s12);min-height:64px;margin:var(--s16) 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r16);color:var(--text)}
+.routine-entry-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:var(--r8);background:var(--game-purple-bg);color:var(--game-purple)}
+.routine-entry>span:nth-child(2){min-width:0;flex:1;display:grid;gap:var(--s4)}
+.routine-entry small,.routine-date,.routine-overview p,.routine-info small,.routine-task small{font-size:var(--f12);color:var(--muted)}
+.routine-entry>.ui-icon{color:var(--accent);flex:none}
+.life-tabs .life-tab{flex:1 0 auto;min-width:64px;white-space:nowrap}
+.routine-overview{display:grid;gap:var(--s12);padding:var(--s16)}
+.routine-overview-top{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s12)}
+.routine-overview h2{margin:var(--s4) 0;font-size:var(--f24)}
+.routine-overview p{margin:0}
+.routine-count{flex:none;display:grid;gap:var(--s4);text-align:center;border:1px solid var(--game-green);background:var(--game-green-bg);color:var(--game-green);border-radius:var(--r16);padding:var(--s12)}
+.routine-count strong{font-size:var(--f24);font-variant-numeric:tabular-nums}
+.routine-count small{font-size:var(--f12)}
+.routine-progress{height:8px}
+.routine-progress i{background:var(--success)}
+.routine-add,.routine-calendar{display:flex;align-items:center;justify-content:center;gap:var(--s8);width:100%;min-height:44px}
+.routine-add svg,.routine-calendar svg{width:20px;height:20px;flex:none}
+.routine-period{--period:var(--game-orange);margin:var(--s24) 0}
+.routine-period[data-part=afternoon]{--period:var(--game-green)}
+.routine-period[data-part=evening]{--period:var(--game-blue)}
+.routine-period[data-part=night]{--period:var(--game-purple)}
+.routine-period h3,.routine-info h3{display:flex;align-items:center;gap:var(--s8);font-size:var(--f16);margin:0 0 var(--s8)}
+.routine-period h3 .ui-icon{color:var(--period);width:20px;height:20px}
+.routine-list{display:grid;gap:var(--s8)}
+.routine-task{display:grid;grid-template-columns:68px minmax(0,1fr) 44px 44px;align-items:center;gap:var(--s8);padding:var(--s12) var(--s8);border:1px solid var(--line);border-left:3px solid var(--period,var(--line));background:var(--panel);border-radius:var(--r8);min-height:72px}
+.routine-task-time,.routine-task-text{display:grid;gap:var(--s4);min-width:0}
+.routine-task-time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:var(--f12)}
+.routine-task-text strong{font-size:var(--f14);overflow-wrap:anywhere}
+.routine-bell .ui-icon{width:15px;height:15px;color:var(--accent)}
+.routine-check,.routine-edit{display:grid;place-items:center;width:44px;height:44px;min-height:44px;border:1px solid var(--line);border-radius:var(--r8);background:var(--panel2);color:var(--muted);padding:0}
+.routine-check-ring{width:20px;height:20px;border:2px solid currentColor;border-radius:50%}
+.routine-task.is-done{border-left-color:var(--success)}
+.routine-task.is-done .routine-task-text strong{text-decoration:line-through;color:var(--muted)}
+.routine-check[aria-pressed=true]{background:var(--success-bg);color:var(--success);border-color:var(--success)}
+.routine-edit .ui-icon{width:18px;height:18px}
+.routine-other summary{font-weight:600;cursor:pointer;min-height:44px;align-content:center}
+.routine-other .routine-task{margin-top:var(--s8);grid-template-columns:68px minmax(0,1fr) 44px}
+.routine-empty{text-align:center;padding:var(--s24)}
+.routine-empty>.ui-icon{color:var(--game-purple);width:32px;height:32px}
+.routine-info{display:grid;gap:var(--s8)}
+.routine-info p{font-size:var(--f14);margin:0}
+.routine-info small{line-height:1.5}
+.routine-reminder-field{align-items:flex-start}
+.routine-reminder-field span{display:grid;gap:var(--s4)}
+.routine-delete{width:100%;min-height:44px}
+@media(max-width:350px){.routine-task{grid-template-columns:58px minmax(0,1fr) 44px 44px;gap:var(--s4)}}

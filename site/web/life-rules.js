@@ -8,7 +8,7 @@ export const lifeValidDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)
 export const lifeText=(x,max)=>typeof x==='string'&&x.trim().length>0&&x.trim().length<=max&&!/[\u0000-\u001f\u007f]/.test(x);
 export const lifeId=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
 export const lifeNewId=()=>crypto.randomUUID().replaceAll('-','');
-export const lifePlanDefault=()=>({habits:[],goals:[],checkins:{},reminder:{enabled:false,time:'20:30',frequency:'daily'},ageConfirmed:false});
+export const lifePlanDefault=()=>({habits:[],goals:[],checkins:{},routine:[],reminder:{enabled:false,time:'20:30',frequency:'daily'},ageConfirmed:false});
 export const lifeMoneyDefault=()=>({transactions:[],budgets:{}});
 const lifeFail=m=>{throw Error(m)};
 export const lifePeriod=(d,f)=>f==='weekly'?lifeWeek(d):d;
@@ -23,7 +23,27 @@ export function lifeStreak(h,today){
 }
 export function lifePlanChange(doc,action,b,today,id=lifeNewId()){
  const d=structuredClone(doc),habit=()=>{const h=d.habits.find(h=>h.id===b.id);if(!h)lifeFail('Habit not found.');return h},goal=()=>{const g=d.goals.find(g=>g.id===b.id);if(!g)lifeFail('Goal not found.');return g};
- if(action==='habit-add'){
+ if(action.startsWith('routine-')){
+  d.routine=Array.isArray(d.routine)?d.routine:[];
+  const task=d.routine.find(x=>x.id===b.id);
+  if(action==='routine-add'||action==='routine-edit'){
+   if(action==='routine-add'&&d.routine.length>=40)lifeFail('Keep up to 40 routine tasks.');
+   if(action==='routine-edit'&&!task)lifeFail('Routine task not found.');
+   if(!lifeText(b.name,80)||!routineValidTime(b.time)||!ROUTINE_SCHEDULES.includes(b.schedule)||typeof b.reminder!=='boolean')lifeFail('Enter a task, time and repeat schedule.');
+   if(b.schedule==='once'&&(!lifeValidDate(b.day)||b.day<today||b.day>lifeDate(today,365)))lifeFail('Choose a date within the next year.');
+   const fields={name:b.name.trim(),time:b.time,schedule:b.schedule,day:b.schedule==='once'?b.day:null,reminder:b.reminder};
+   if(task&&action==='routine-edit')Object.assign(task,fields);
+   else d.routine.push({id,...fields,created:today,marks:[]});
+  }else if(action==='routine-check'){
+   if(!task||!routineScheduled(task,today)||typeof b.done!=='boolean')lifeFail('Choose a task scheduled for today.');
+   // Keep up to one year of completion dates per task, within the existing document limit.
+   if(b.done){if(!task.marks.includes(today))task.marks=[...task.marks,today].sort().slice(-366)}
+   else task.marks=task.marks.filter(x=>x!==today);
+  }else if(action==='routine-remove'){
+   if(!task)lifeFail('Routine task not found.');
+   d.routine=d.routine.filter(x=>x.id!==task.id);
+  }else lifeFail('Unknown action.');
+ }else if(action==='habit-add'){
   if(d.habits.length>=LIFE_HABIT_LIMIT)lifeFail('Keep up to 24 active habits.');
   if(!lifeText(b.name,55)||!LIFE_CATEGORIES.includes(b.category)||!['daily','weekly'].includes(b.frequency))lifeFail('Choose a habit, category and schedule.');
   const target=b.frequency==='daily'?1:Number(b.target);if(!Number.isInteger(target)||target<1||target>7)lifeFail('Choose 1–7 days a week.');
@@ -79,4 +99,32 @@ export function lifeMoneyChange(doc,action,b,today,id=lifeNewId()){
   const p=b.amount==='0'||b.amount===''?0:lifePaise(b.amount);if(p===null)lifeFail('Enter a positive amount or zero to clear the budget.');if(p)d.budgets[b.month]=p;else delete d.budgets[b.month];
  }else lifeFail('Unknown action.');
  return d
+}
+
+// Personal routines are intentionally never included in shared streaks or XP.
+export const ROUTINE_SCHEDULES=['daily','weekdays','weekends','once'];
+export const routineValidTime=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+export function routineScheduled(task,day){
+ if(!lifeValidDate(day)||day<task.created)return false;
+ const weekday=new Date(day+'T00:00:00Z').getUTCDay();
+ return task.schedule==='daily'||(task.schedule==='weekdays'&&weekday>=1&&weekday<=5)||(task.schedule==='weekends'&&(weekday===0||weekday===6))||(task.schedule==='once'&&task.day===day);
+}
+export const routineTasks=doc=>Array.isArray(doc?.routine)?doc.routine:[];
+export function routineToday(doc,day){
+ const tasks=routineTasks(doc).filter(t=>routineScheduled(t,day)).sort((a,b)=>a.time.localeCompare(b.time)||a.id.localeCompare(b.id));
+ return {tasks,done:tasks.filter(t=>t.marks.includes(day)).length,total:tasks.length};
+}
+export function routineClock(now=Date.now()){
+ const iso=new Date(now+19800000).toISOString();return {day:iso.slice(0,10),time:iso.slice(11,16)};
+}
+export const routinePart=time=>time<'12:00'?'morning':time<'17:00'?'afternoon':time<'21:00'?'evening':'night';
+export function routineDue(doc,now=Date.now()){
+ const {day,time}=routineClock(now),minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ return routineToday(doc,day).tasks.filter(t=>t.reminder&&!t.marks.includes(day)&&minutes(time)>=minutes(t.time)&&minutes(time)-minutes(t.time)<15);
+}
+export function routineNext(task,now=Date.now()){
+ const {day,time}=routineClock(now);
+ if(task.schedule==='once')return routineScheduled(task,task.day)&&(task.day>day||task.day===day&&task.time>=time)?task.day:null;
+ for(let i=0;i<=7;i++){const date=lifeDate(day,i);if(routineScheduled(task,date)&&(i>0||task.time>=time))return date}
+ return null;
 }
