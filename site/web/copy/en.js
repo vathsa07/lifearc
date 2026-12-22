@@ -2,7 +2,14 @@
 export default {
   "googleAuth": {
     "title": "Welcome to LifeArc",
-    "intro": "Sign in to save your progress and connect with friends.",
+    "brand": "LifeArc",
+    "headline": "Do one real thing a day.",
+    "intro": "Build habits, grow your character and stay consistent with up to 3 friends.",
+    "wins": "Daily wins",
+    "character": "Your character",
+    "crew": "Your crew",
+    "errorTitle": "Could not continue",
+    "signedOut": "You’re signed out",
     "adult": "I am 18 or older.",
     "privacy": "Your money and personal notes stay private. Google is used only to verify your account.",
     "signIn": "Continue with Google",

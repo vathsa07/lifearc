@@ -50,3 +50,20 @@ Run `npm test` and `npm run build`. Tests cover token contrast, component escapi
 ### Lighthouse follow-up
 
 A mobile Lighthouse executable was unavailable in the execution environment; performance/accessibility scores before and after are not fabricated. To measure reproducibly, run Lighthouse in Chrome DevTools against Step 2A and Step 2B on a cold navigation, Mobile mode, simulated throttling, with cleared site storage (use separate test profiles). Record median of three runs, Performance, Accessibility, LCP, CLS and TBT. Also test 320/360/390/480 px widths, system light/dark, reduced motion, offline, keyboard focus and screen reader labels. Test real sign-in and network failure on the hosted pilot before broader rollout.
+
+## Independent pilot welcome
+
+The Google-authenticated pilot has a separate, script-free welcome document.
+It uses the existing dark tokens and original Bengaluru crew illustration
+(`adventure-cover.webp`), the shared LifeArc icon, and inline Lucide icons.
+The mobile layout stacks a compact brand, artwork, product promise, three
+core concepts, age confirmation, and Google sign-in. The desktop layout
+places the same artwork beside the form. Dark appearance is intentional on
+this entry surface; the signed-in app retains the user's existing theme.
+
+The same shell presents sign-in errors and sign-out confirmation. The
+pre-login age gate, original callback and session behavior stay unchanged;
+only same-origin artwork is allowed by the content security policy. The
+welcome CSS is separate from the authenticated application's bundle and
+introduces no new assets, fonts, libraries, network requests to third-party
+asset providers, or analytics.

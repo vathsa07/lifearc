@@ -1,0 +1,173 @@
+/* Independent pilot welcome; the rest of the app continues using the shared
+   design system. The original Bengaluru artwork supplies all visual texture. */
+.auth-page {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: var(--f16);
+  -webkit-font-smoothing: antialiased;
+}
+.auth-page *, .auth-page *::before, .auth-page *::after { box-sizing: border-box; }
+.auth-layout {
+  display: grid;
+  gap: var(--s16);
+  max-width: 480px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: max(var(--s16), env(safe-area-inset-top)) var(--s16) max(var(--s24), env(safe-area-inset-bottom));
+}
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+  color: var(--text);
+  font-size: var(--f24);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  min-height: var(--tap);
+}
+.auth-brand img { display: block; width: 40px; height: 40px; border-radius: var(--r8); }
+.auth-art {
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--r16);
+  background: var(--panel);
+  aspect-ratio: 16/10;
+}
+.auth-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 75% center;
+}
+.auth-content { min-width: 0; display: grid; align-content: center; gap: var(--s16); }
+.auth-content h1 {
+  margin: 0;
+  max-width: 20ch;
+  font-size: var(--f32);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.auth-intro, .auth-support {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: var(--f16);
+  overflow-wrap: anywhere;
+}
+.auth-features {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  padding: var(--s12) 0;
+  gap: var(--s8);
+  margin: 0;
+  list-style: none;
+  border-top: 1px solid var(--panel2);
+  border-bottom: 1px solid var(--panel2);
+}
+.auth-features li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--s4);
+  min-width: 0;
+  font-size: var(--f12);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.auth-features .ui-icon {
+  flex: 0 0 24px;
+  color: var(--accent);
+}
+.auth-form { display: grid; gap: var(--s12); margin: 0; min-width: 0; }
+.auth-age {
+  display: flex;
+  align-items: center;
+  gap: var(--s12);
+  min-height: var(--tap);
+  cursor: pointer;
+  padding: var(--s12) var(--s16);
+  border: 1px solid var(--line);
+  border-radius: var(--r8);
+  color: var(--text);
+  background: var(--panel);
+  font-size: var(--f14);
+  line-height: 1.4;
+}
+.auth-age input {
+  accent-color: var(--primary);
+  height: 20px;
+  width: 20px;
+  margin: 0;
+  flex: 0 0 20px;
+}
+.auth-age:focus-within,
+.auth-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.auth-button {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s12);
+  width: 100%;
+  min-height: 52px;
+  border-radius: var(--r8);
+  border: 1px solid transparent;
+  padding: var(--s12) var(--s16);
+  font: 600 var(--f16)/1.4 var(--sans);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--motion);
+}
+.auth-google { background: var(--text); color: var(--bg); }
+.auth-google-mark { flex: 0 0 20px; display: block; }
+.auth-primary { background: var(--primary); color: var(--on-primary); }
+.auth-secondary { background: var(--panel); border-color: var(--line); color: var(--text); }
+.auth-button:active { opacity: .85; }
+.auth-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s8);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--f12);
+  line-height: 1.5;
+}
+.auth-privacy .ui-icon { color: var(--success); flex: 0 0 18px; height: 18px; }
+@media (hover:hover) { .auth-google:hover { background: var(--muted); } .auth-secondary:hover { background: var(--panel2); } }
+@media (max-width: 359px) {
+  .auth-layout { gap: var(--s12); }
+  .auth-art { aspect-ratio: 16/9; }
+  .auth-content { gap: var(--s12); }
+}
+@media (min-width: 840px) {
+  .auth-page { display: grid; place-items: center; }
+  .auth-layout {
+    width: 100%;
+    max-width: 1180px;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-areas: "brand brand" "art content";
+    align-items: center;
+    column-gap: var(--s32);
+    row-gap: var(--s24);
+    padding: var(--s32);
+  }
+  .auth-brand { grid-area: brand; }
+  .auth-art { grid-area: art; aspect-ratio: 1/1; }
+  .auth-content { grid-area: content; padding: var(--s24); gap: var(--s24); max-width: 480px; }
+  .auth-features { padding-block: var(--s16); gap: var(--s12); }
+  .auth-features li { font-size: var(--f14); }
+}
+@media (prefers-reduced-motion: reduce) { .auth-button { transition: none; } }

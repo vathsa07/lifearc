@@ -1,5 +1,6 @@
 // Independent deployment only. Never trust platform headers arriving from the network.
 import en from '../web/copy/en.js';
+import {icon} from '../web/components/icons.js';
 const T=en.googleAuth;
 const AUTH='https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN='https://oauth2.googleapis.com/token';
@@ -35,26 +36,31 @@ function configured(env,url){
  try{const u=new URL(env.APP_ORIGIN);if(u.protocol!=='https:'||u.origin!==env.APP_ORIGIN||u.origin!==url.origin)return false}catch{return false}
  return !!(env.DB&&env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET);
 }
-const headers=()=>new Headers({'Cache-Control':'no-store, private','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'self'; form-action 'self' https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'"});
+const headers=()=>new Headers({'Cache-Control':'no-store, private','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self' https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'"});
 function redirect(location,cookies=[]){
  const h=headers();h.set('Location',location);for(const c of cookies)h.append('Set-Cookie',c);
  return new Response(null,{status:303,headers:h});
 }
-function html(content,status=200,cookies=[],clear=false){
- const h=headers();h.set('Content-Type','text/html; charset=utf-8');if(clear){h.set('Clear-Site-Data','"storage"');h.set('Content-Security-Policy',"default-src 'none'; style-src 'self'; script-src 'self'; form-action 'self' https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'")}for(const c of cookies)h.append('Set-Cookie',c);
- return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(T.title)+'</title><link rel="stylesheet" href="/lifearc.css"></head><body><main class="onboarding"><section class="ui-card"><h1>'+esc(T.title)+'</h1>'+content+'</section></main>'+(clear?'<script src="/cloudflare-session.js"></script>':'')+'</body></html>',{status,headers:h});
+// The auth pages have a dedicated, small stylesheet and reuse the product's
+// existing art, tokens and Lucide icons. No scripts or third-party assets are
+// required to render the welcome screen.
+const googleMark='<svg class="auth-google-mark" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.9h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15.1Z"/><path fill="#34A853" d="M24 44c5.5 0 10.2-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4.1 2-6.9 2-5.3 0-9.8-3.6-11.5-8.5H5.7v5.3A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.5 27.5a12 12 0 0 1 0-7V15.2H5.7a20 20 0 0 0 0 17.6l6.8-5.3Z"/><path fill="#EA4335" d="M24 12c3 0 5.6 1 7.7 3l5.8-5.8A19.2 19.2 0 0 0 24 4 20 20 0 0 0 5.7 15.2l6.8 5.3C14.2 15.6 18.7 12 24 12Z"/></svg>';
+function html(content,status=200,cookies=[],clear=false,{heading=T.title,welcome=false}={}){
+ const h=headers();h.set('Content-Type','text/html; charset=utf-8');if(clear){h.set('Clear-Site-Data','"storage"');h.set('Content-Security-Policy',"default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; form-action 'self' https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'")}for(const c of cookies)h.append('Set-Cookie',c);
+ return new Response(`<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#141619"><title>${esc(T.title)}</title><link rel="icon" href="/icon.png"><link rel="stylesheet" href="/styles/tokens.css"><link rel="stylesheet" href="/styles/auth.css"></head><body class="auth-page"><main class="auth-layout${welcome?' auth-welcome':''}"><header class="auth-brand"><img src="/icon.png" width="40" height="40" alt=""><span>${esc(T.brand)}</span></header><figure class="auth-art"><img src="/adventure-cover.webp" width="1152" height="648" alt="" fetchpriority="high" decoding="async"></figure><section class="auth-content" aria-labelledby="auth-title"><h1 id="auth-title">${esc(heading)}</h1>${content}</section></main>${clear?'<script src="/cloudflare-session.js"></script>':''}</body></html>`,{status,headers:h});
 }
 // A no-referrer policy on a document containing a POST form causes browsers
 // to send Origin: null, including for a same-origin form submission. Keep
 // referrers private from other origins while preserving the Origin CSRF check.
-function formPage(content){
- const response=html(content);response.headers.set('Referrer-Policy','same-origin');return response;
+function formPage(content,options){
+ const response=html(content,200,[],false,options);response.headers.set('Referrer-Policy','same-origin');return response;
 }
-const failed=(message=T.failed,status=400,cookies=[])=>html('<p>'+esc(message)+'</p><p><a class="ui-button ui-secondary" href="/">'+esc(T.back)+'</a></p>',status,cookies);
+const failed=(message=T.failed,status=400,cookies=[])=>html('<p class="auth-support" role="alert">'+esc(message)+'</p><a class="auth-button auth-secondary" href="/">'+esc(T.back)+'</a>',status,cookies,false,{heading:T.errorTitle});
 const expired=()=>cookie(STATE,'',0);
 const sessionExpired=()=>cookie(SESSION,'',0);
 function startPage(path){
- return formPage('<p>'+esc(T.intro)+'</p><form method="post" action="/auth/google" class="stack"><input type="hidden" name="return_to" value="'+esc(path)+'"><label class="choice"><input type="checkbox" name="adult" value="yes" required> '+esc(T.adult)+'</label><p class="muted">'+esc(T.privacy)+'</p><button type="submit" class="ui-button ui-primary">'+esc(T.signIn)+'</button><a class="ui-button ui-text" href="/">'+esc(T.back)+'</a></form>');
+ const features=[['Check',T.wins],['UserRound',T.character],['Users',T.crew]].map(([name,label])=>'<li>'+icon(name)+'<span>'+esc(label)+'</span></li>').join('');
+ return formPage(`<p class="auth-intro">${esc(T.intro)}</p><ul class="auth-features">${features}</ul><form method="post" action="/auth/google" class="auth-form"><input type="hidden" name="return_to" value="${esc(path)}"><label class="auth-age"><input type="checkbox" name="adult" value="yes" required><span>${esc(T.adult)}</span></label><button type="submit" class="auth-button auth-google">${googleMark}<span>${esc(T.signIn)}</span></button></form><p class="auth-privacy">${icon('ShieldCheck')}<span>${esc(T.privacy)}</span></p>`,{heading:T.headline,welcome:true});
 }
 let cache={keys:[],expires:0};
 async function googleKeys(fetcher,now,refresh=false){
@@ -125,10 +131,10 @@ async function callback(req,env,url,now,fetcher){
  }catch{return failed(T.failed,400,[expired()])}
 }
 async function signOut(req,env,url){
- if(req.method==='GET')return formPage('<p>'+esc(T.signOutHelp)+'</p><form method="post" action="/auth/signout"><button class="ui-button ui-primary" type="submit">'+esc(T.signOut)+'</button></form><p><a href="/">'+esc(T.back)+'</a></p>');
+ if(req.method==='GET')return formPage('<p class="auth-support">'+esc(T.signOutHelp)+'</p><form method="post" action="/auth/signout" class="auth-form"><button class="auth-button auth-primary" type="submit">'+esc(T.signOut)+'</button></form><a class="auth-button auth-secondary" href="/">'+esc(T.back)+'</a>',{heading:T.signOut});
  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return failed(T.formOriginFailed,403);
  const token=getCookie(req,SESSION);if(token)await run(env.DB,'DELETE FROM google_auth_sessions WHERE token_hash=?',await digest(token));
- return html('<p>'+esc(T.signOutHelp)+'</p><p><a class="ui-button ui-primary" href="/">'+esc(T.back)+'</a></p>',200,[sessionExpired(),expired()],true);
+ return html('<p class="auth-support">'+esc(T.signOutHelp)+'</p><a class="auth-button auth-primary" href="/">'+esc(T.back)+'</a>',200,[sessionExpired(),expired()],true,{heading:T.signedOut});
 }
 export function makeCloudflareWorker(app,{fetcher=fetch,clock=Date.now}={}){
  return {async fetch(req,env){

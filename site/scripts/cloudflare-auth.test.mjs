@@ -66,6 +66,37 @@ test('login and signout form pages preserve same-origin POSTs without exposing c
  assert.equal(invalidCallback.headers.get('Referrer-Policy'),'no-referrer');
 });
 
+test('welcome page is branded, mobile-friendly, and preserves protected form behavior',async()=>{
+ const h=harness();
+ const page=await h.req('/'),markup=await page.text();
+ assert.match(markup,/<html lang="en" data-theme="dark">/);
+ assert.match(markup,/\/styles\/auth\.css/);
+ assert.match(markup,/\/adventure-cover\.webp/);
+ assert.match(markup,/\/icon\.png/);
+ assert.match(markup,/Do one real thing a day/);
+ assert.match(markup,/class="auth-features"/);
+ assert.ok((markup.match(/<svg /g)||[]).length>=5);
+ assert.match(markup,/<form method="post" action="\/auth\/google"/);
+ assert.match(markup,/type="checkbox" name="adult" value="yes" required/);
+ assert.match(markup,/class="auth-google-mark"/);
+ assert.doesNotMatch(markup,/<script/);
+ assert.match(page.headers.get('Content-Security-Policy'),/img-src 'self'/);
+ assert.equal(page.headers.get('Referrer-Policy'),'same-origin');
+ assert.match(page.headers.get('Cache-Control'),/no-store/);
+ for(const [path,mime] of [['/styles/tokens.css','text/css'],['/styles/auth.css','text/css'],['/adventure-cover.webp','image/webp'],['/icon.png','image/png']]){
+  const asset=await h.req(path);
+  assert.equal(asset.status,200,path);
+  assert.ok(asset.headers.get('Content-Type').startsWith(mime),path);
+ }
+ const style=await (await h.req('/styles/auth.css')).text();
+ assert.match(style,/@media \(min-width: 840px\)/);
+ assert.match(style,/@media \(prefers-reduced-motion: reduce\)/);
+ assert.doesNotMatch(style,/url\(https?:/);
+ const err=await h.req('/auth/google',{form:{adult:'no'}});
+ assert.equal(err.status,400);
+ assert.match(await err.text(),/Return to LifeArc/);
+});
+
 test('Google callback verifies signature, nonce, audience and email; state is one-time',async()=>{
  const h=harness();
  for(const bad of [{aud:'other'},{nonce:'wrong'},{email_verified:false},{iss:'evil'},{exp:0}]){
