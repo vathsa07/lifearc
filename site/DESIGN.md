@@ -1,0 +1,52 @@
+# LifeArc design system — Step 2B
+
+LifeArc is a product for completing one real action a day, not an energy or engagement dashboard. Preserve the Today, Progress, Crew, and Character navigation, including earned/flagged features. Settings remains a top-bar action. This is a presentation-only release: no authentication, API, persistence, database migration, or squad changes.
+
+## Before audit
+
+Measured 15 original stylesheet files at the Step 2A source revision (literal CSS declarations, including artwork rules).
+
+| Dimension | Before | New convention |
+|---|---:|---|
+| Font families | 5 different values | One system sans stack |
+| Font sizes | 140 different values / 616 declarations | 12, 14, 16, 20, 24, 32px |
+| Font weights | 13 | 400 and 600 |
+| Foreground color values | 400 | Theme semantic colors |
+| Background declarations | 419 different values | Neutral surfaces, primary and semantic states |
+| Border radii | 56 | 8 and 16px; circles for actual circular objects |
+| Shadow styles | 62 | Borders first; a single soft elevation token |
+| Padding / margin / gap values | 124 / 88 / 25 | 4, 8, 12, 16, 24, 32px (zero allowed) |
+| Gradients | 144 | No decorative UI surface gradients |
+| Backdrop blur declarations | 11 | None |
+| Motion styles | 8 transition values, 7 animation values | 180ms ease-out; reduced-motion respected |
+| Button/icon sources | Several per-feature button variants; emoji, geometric glyphs and CSS artwork | Shared primary, secondary, text controls; offline Lucide SVGs |
+
+## Tokens
+
+Source of truth: `web/styles/tokens.css`. Dark and light follow the device setting; a future appearance preference may set `data-theme` to light or dark. The gray palette supplies background, card, secondary surface, border, text, muted text. Primary is indigo/periwinkle; semantic success, warning and danger have dedicated foreground/background pairs. Do not introduce colors as ad-hoc hex values for interface text or surfaces. Token contrast is tested at 4.5:1 for normal text and 3:1 for control boundaries. This is not a full WCAG certification.
+
+- System sans, 12/14/16/20/24/32 px, 400/600.
+- Spacing in 4 px increments from 4 through 32 as listed above. Fixed geometry for map tiles, calendar cells, game puzzles, and sprites is allowed; avoid changing it merely to reach a token.
+- 8 px controls, 16 px cards/sheets. 50% is reserved for genuine circles.
+- One soft shadow for the modal/toast layer. Borders for cards; no blur/glass/glow.
+- Motion 180ms ease-out; no bouncing or particles. Existing scratch gesture remains interactive; static data/raster illustrations and the functional progress ring are exceptions to the non-gradient UI surface rule.
+
+## Components and composition
+
+`web/components/index.js` exports Button, Card, List row, Tab bar, Top bar, Input, Toggle, Bottom sheet, Toast, Empty state, Skeleton, Badge and icon helpers. Existing dynamic renderers receive the common primitives through the presentation adapter, which observes newly inserted markup rather than changing action handlers or data. New screens should use helpers and `web/styles/components.css` directly; do not create another button system. All visible new copy stays under `web/copy/`. Lucide SVG paths are vendored as a static offline subset in `web/components/icons.js`; attribution and applicable license are in `web/components/LUCIDE-LICENSE.txt`. Preserve user-entered text, actual reaction payload identifiers, and puzzle symbols where they carry gameplay meaning.
+
+- 480 px maximum content column; 16 px page padding; the four-tab bottom bar stays visible, including desktop.
+- 44 px minimum control height; compact calendar and puzzle grids may need narrower cells on small phones. Never hide an action behind artwork.
+- One primary action for the core task; secondary and text variants for alternatives. Legacy extras retain their functional actions.
+- Character and home illustrations remain original assets; use neutral presentation with square character cards and existing room illustration aspect ratio, no UI frames. Artwork may contain baked-in colors.
+- Prefer existing loading, empty, error/retry states; the adapter adds skeletons to tracked loading views and shares empty/error styles. Each page also benefits from a global offline notice; it does not promise account writes are available offline. Do not add simulated loading or call network endpoints when a purely local page is displayed.
+
+## Build and verification
+
+The build assembles the stylesheet links in source order into `/lifearc.css`, reducing the app's stylesheet requests from 15 to one. Existing source styles remain available; service worker precaches the new bundle and SVG modules. No new runtime dependency. The combined CSS + JS + HTML gzip-size estimate (all non-image frontend files, old source vs new built files, excluding CSS copies not loaded by the main app) is 226,412 bytes before / 221,049 after; raw source-size estimate 719,879 / 770,246 bytes. Image assets are unchanged. Gzip is an estimate, not measured network delivery.
+
+Run `npm test` and `npm run build`. Tests cover token contrast, component escaping and accessible SVG, emitted stylesheet order and offline assets alongside all existing behavioral tests. Visual QA: Today, Progress, Calendar, Crew, Character and Settings. The preview supports anonymous/local mode; account server flows verified by existing integration tests, not a production account.
+
+### Lighthouse follow-up
+
+A mobile Lighthouse executable was unavailable in the execution environment; performance/accessibility scores before and after are not fabricated. To measure reproducibly, run Lighthouse in Chrome DevTools against Step 2A and Step 2B on a cold navigation, Mobile mode, simulated throttling, with cleared site storage (use separate test profiles). Record median of three runs, Performance, Accessibility, LCP, CLS and TBT. Also test 320/360/390/480 px widths, system light/dark, reduced motion, offline, keyboard focus and screen reader labels. Test real sign-in and network failure on the hosted pilot before broader rollout.

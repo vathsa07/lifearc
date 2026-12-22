@@ -1,5 +1,6 @@
 // English presentation strings. Keep data identifiers in the domain modules.
 export default {
+  "design": {"offline":"You are offline. Online features may be unavailable.","heart":"Send a heart","applaud":"Applaud","cheer":"Cheer","encourage":"Encourage","celebrate":"Celebrate","action":"Open"},
   "common": {
     "today": "Today",
     "progress": "Progress",

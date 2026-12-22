@@ -1,0 +1,26 @@
+/* LifeArc design tokens. Default follows the device colour scheme. */
+:root{
+ color-scheme:dark;
+ --bg:#141619;--panel:#1e2125;--panel2:#292d32;--line:#737d89;
+ --text:#f4f5f7;--muted:#b8c0ca;--accent:#b6c3ff;--primary:#b6c3ff;--on-primary:#17234d;
+ --success:#a8dfbd;--success-bg:#233a2d;--warning:#f3d397;--warning-bg:#3c3021;--danger:#ffb4b4;--danger-bg:#432729;
+ --teal:var(--success);--arc-midnight:var(--bg);--arc-panel:var(--panel);--arc-line:var(--line);--arc-lilac:var(--accent);--arc-blush:var(--accent);--arc-gold:var(--warning);--arc-mint:var(--success);--arc-ink:var(--on-primary);
+ --sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ --f12:12px;--f14:14px;--f16:16px;--f20:20px;--f24:24px;--f32:32px;
+ --s4:4px;--s8:8px;--s12:12px;--s16:16px;--s24:24px;--s32:32px;
+ --r8:8px;--r16:16px;--radius:var(--r16);--shadow:0 4px 16px #0002;
+ --motion:180ms ease-out;--tap:44px;--content:480px;
+ font-family:var(--sans);font-size:var(--f16);background:var(--bg);color:var(--text)
+}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]){
+ color-scheme:light;
+ --bg:#f4f5f7;--panel:#fff;--panel2:#e9ecf0;--line:#727b89;
+ --text:#20252b;--muted:#465260;--accent:#304ab5;--primary:#304ab5;--on-primary:#fff;
+ --success:#176239;--success-bg:#e0f2e5;--warning:#744a09;--warning-bg:#fff1d5;--danger:#a32632;--danger-bg:#fbe5e6
+}}
+:root[data-theme=light]{
+ color-scheme:light;
+ --bg:#f4f5f7;--panel:#fff;--panel2:#e9ecf0;--line:#727b89;
+ --text:#20252b;--muted:#465260;--accent:#304ab5;--primary:#304ab5;--on-primary:#fff;
+ --success:#176239;--success-bg:#e0f2e5;--warning:#744a09;--warning-bg:#fff1d5;--danger:#a32632;--danger-bg:#fbe5e6
+}

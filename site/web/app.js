@@ -1,3 +1,4 @@
+import {icon,tabBar,mountDesign,skeleton} from './components/index.js';
 import {t as tr,catalogText,errorText} from './copy/index.js';
 import {analyticsTrack,analyticsSetConsent,analyticsConsent,analyticsVisit,analyticsIsAdmin} from './analytics.js';
 import {FOCUS_CHOICES,mapTab} from './experience-rules.js';
@@ -40,11 +41,11 @@ const app=document.querySelector('#app'), modal=document.querySelector('#modal')
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n).toLocaleString('en-IN');
 const date=()=>serverMode?(serverDay||indiaDate()):dayKey();
-const nav=[['today','⌂',tr("common.today")],['progress','▧',tr("common.progress")],['guild','♡',tr("common.crew")],['me','◎',tr("common.character")]];
+const nav=[['today','House',tr("common.today")],['progress','ChartNoAxesColumnIncreasing',tr("common.progress")],['guild','Users',tr("common.crew")],['me','UserRound',tr("common.character")]];
 function save(){if(serverMode)return true;try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch{toast(tr("errors.common_storage_is_unavailable_progress_can_only_be"));return false}}
 function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),3200)}
 function brand(){return ("<div class=\"brand arc2-brand\"><span class=\"brandmark\" aria-hidden=\"true\">✦</span><span>"+tr("common.life")+"<span>"+tr("common.arc")+"</span></span></div>")}
-function navHTML(cls){const group=({plan:'progress',calendar:'progress',history:'progress',community:'guild',growth:'today',world:'me',adventure:'guild',wins:'guild','shared-home':'guild',home:'me',hero:'me',season:'me',profile:'settings',extras:'settings'})[tab]||tab;return '<nav class="'+cls+("\" aria-label=\""+tr("common.main_navigation")+"\">")+nav.map(([id,icon,n])=>'<button data-nav="'+id+'" '+(group===id?'class="active" aria-current="page"':'')+'><span class="glyph" aria-hidden="true">'+icon+'</span><span>'+n+'</span></button>').join('')+'</nav>'}
+function navHTML(cls){const group=({plan:'progress',calendar:'progress',history:'progress',community:'guild',growth:'today',world:'me',adventure:'guild',wins:'guild','shared-home':'guild',home:'me',hero:'me',season:'me',profile:'settings',extras:'settings'})[tab]||tab;return tabBar(cls,tr('common.main_navigation'),nav.map(([id,name,n])=>'<button data-nav="'+id+'" '+(group===id?'class="active" aria-current="page"':'')+'><span class="glyph" aria-hidden="true">'+icon(name)+'</span><span>'+n+'</span></button>').join(''))}
 
 function avatar(form=stats(state,date()).form,style=identity().avatar,presentation=presentationOf(identity().characterPresentation)){
  const fit=FITS.find(x=>x.id===style)||FITS[0],model=presentationOf(presentation), cosmetic=serverMode?null:collectibleStatus(state).equipped, aura=worldAura(state.completions),keepsake=arcWornBadge();
@@ -161,7 +162,7 @@ function firstUseHint(route){
  return hintVisible?'<p class="copy-first-use">'+e(({today:tr('hints.today'),progress:tr('hints.progress'),guild:tr('hints.guild'),me:tr('hints.me')})[route])+'</p>':''
 }
 function render(){
- if(booting||bootError){app.innerHTML='<main class="onboarding">'+brand()+'<section class="card"><h1>'+ (booting?tr("common.getting_ready"):tr("errors.common_connection_unavailable"))+'</h1><p class="muted">'+e(bootError||tr("common.checking_for_your_lifearc_account_server"))+'</p>'+(booting?'':("<button class=\"primary\" data-action=\"retry-boot\">"+tr("common.try_again")+"</button>"))+'</section></main>';return;}
+ if(booting||bootError){app.innerHTML='<main class="onboarding">'+brand()+'<section class="card"><h1>'+ (booting?tr("common.getting_ready"):tr("errors.common_connection_unavailable"))+'</h1><p class="muted">'+e(bootError||tr("common.checking_for_your_lifearc_account_server"))+'</p>'+(booting?skeleton():("<button class=\"primary\" data-action=\"retry-boot\">"+tr("common.try_again")+"</button>"))+'</section></main>';return;}
  if(serverMode?!user:!state.profile.consent){onboarding();return;}
  initExperience(true);const accountHistory=arcAccountHistory();if(accountHistory!==null)markExistingAccount(accountHistory);updateExperience(arcDays());
  if(sharedCommunity&&!communityOpened){communityOpened=true;setTimeout(()=>setTab('community'),50)}
@@ -422,7 +423,7 @@ document.addEventListener('cancel',ev=>{
  const box=modal.querySelector('#proofpreview');
  clearProof();ev.target.value='';if(box)box.textContent=tr("errors.common_no_image_selected_choose_a_proof_image");refreshProofButton();
 },true);
-boot();refreshArc().then(refreshLifeSummary);
+mountDesign();boot();refreshArc().then(refreshLifeSummary);
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
 document.addEventListener('daily-hub-change',()=>{if(!booting&&!bootError&&state.profile.consent)render()});
