@@ -152,3 +152,16 @@ permission request. Calendar providers may sync event names according to the
 user’s settings. The download handles India-time to UTC conversion, including
 weekday shifts before 05:30. Automated tests cover schedules, duplicate checks,
 editing, legacy data, calendar escaping, date rollover, isolation and export.
+
+### 2.9.1 — Custom focus and photo capture
+Focus accepts any whole-minute duration from 1–180 with 10/20/30/45/60
+presets, a +/-5 minute editor, optional custom task name, and saved last
+duration on the current device. The SVG countdown ring uses the existing
+deadline and pause/resume rules; a timer remains available after a logged
+win, but never awards extra XP or a second win. The previous IST date reset
+and device-local session storage remain. Photo inputs share a capture frame,
+direct camera and gallery controls, processed image previews and a remove/
+replace interaction. Existing file inputs, validation, moderation and
+visibility/consent rules remain. Photo selection alone does not upload.
+Generic legacy proof inputs without a processed-preview handler use a
+temporary local object URL. Native source behavior depends on the device.

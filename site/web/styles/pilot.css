@@ -115,3 +115,28 @@ html,body { min-height: 100%; }
   .focus-card-clock { font-size:var(--f16); }
   .focus-card-cta { font-size:var(--f12); }
 }
+
+/* A flexible timer setup with a live, low-cost SVG progress ring. */
+.focus-form .focus-task-name[hidden]{display:none!important}
+.focus-form .focus-task-name{display:grid;gap:var(--s8);margin-top:var(--s12)}
+.focus-duration-field .focus-durations{grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s4)}
+.focus-preset{min-height:var(--tap);padding:var(--s8) var(--s4);border:1px solid var(--line);border-radius:var(--r8);background:var(--panel);color:var(--text);font-size:var(--f12);font-weight:600;white-space:nowrap}
+.focus-preset[aria-pressed=true]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.focus-time-editor{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:var(--s12);padding:var(--s12);margin:var(--s8) 0;border:1px solid var(--line);border-radius:var(--r16);background:var(--panel2)}
+.focus-time-editor label{display:grid;justify-items:center;gap:var(--s4);color:var(--muted);font-size:var(--f12)}
+.focus-time-editor input{width:100%;max-width:150px;min-height:56px;text-align:center;font:600 var(--f32)/1.2 var(--sans);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:var(--r8);font-variant-numeric:tabular-nums}
+.focus-time-editor input::-webkit-inner-spin-button,.focus-time-editor input::-webkit-outer-spin-button{appearance:none;margin:0}
+.focus-time-editor input[type=number]{appearance:textfield}
+.focus-step{height:44px;width:44px;padding:0;font-size:var(--f24)}
+.focus-duration-field>small{display:block;color:var(--muted);font-size:var(--f12)}
+.focus-timer-face{width:min(100%,230px);aspect-ratio:1;position:relative;display:grid;place-items:center;background:var(--panel2);border-radius:50%}
+.focus-ring{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:5}
+.focus-ring-track{stroke:var(--surface-line)}
+.focus-ring-progress{stroke:var(--accent);stroke-linecap:round;transition:stroke-dasharray 180ms ease-out}
+.focus-timer-inner{position:relative;display:grid;justify-items:center;gap:var(--s4)}
+.focus-timer-inner>.ui-icon{color:var(--accent);width:24px;height:24px}
+.focus-timer-inner small{color:var(--muted)}
+.focus-countdown{font-size:clamp(32px,9vw,48px);line-height:1.2}
+.focus-session-active h3{overflow-wrap:anywhere}
+@media(max-width:360px){.focus-duration-field .focus-durations{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.focus-ring-progress{transition:none}}

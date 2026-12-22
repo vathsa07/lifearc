@@ -55,8 +55,8 @@ function open(type){
 function sync(){const b=dialog?.querySelector('button[type=submit]');if(b)b.disabled=busy||!media||!dialog.querySelector('[name=consent]')?.checked}
 function b64(bytes){let result='';for(let i=0;i<bytes.length;i+=8192)result+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(result)}
 async function choosePhoto(input){
- const n=++rev;media='';sync();const preview=dialog.querySelector('#instant-preview');preview.innerHTML='';status('');
- const file=input.files?.[0];if(!file||!file.type.startsWith('image/')||file.size>12*1024*1024){status(t('instants.invalidPhoto'));return}
+ const n=++rev;media='';sync();const preview=dialog.querySelector('#instant-preview');preview.innerHTML='';status('');if(!input.files?.length){if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';return}
+ const file=input.files?.[0];if(!file||!file.type.startsWith('image/')||file.size>12*1024*1024){preview.textContent=t('instants.invalidPhoto');status(t('instants.invalidPhoto'));return}
  const url=URL.createObjectURL(file);
  try{
   const image=new Image();image.src=url;await image.decode();const canvas=document.createElement('canvas'),ratio=Math.min(1,640/Math.max(image.naturalWidth,image.naturalHeight));canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));const c=canvas.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height);c.drawImage(image,0,0,canvas.width,canvas.height);let blob;for(const quality of [.74,.55,.38]){blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));if(blob&&blob.size<=INSTANT_MAX_PHOTO)break}
@@ -64,7 +64,7 @@ async function choosePhoto(input){
   if(!blob||blob.size>INSTANT_MAX_PHOTO)throw Error(t('instants.invalidPhoto'));
   const bytes=new Uint8Array(await blob.arrayBuffer());if(n!==rev||!dialog.open)return;
   media=b64(bytes);mime='image/jpeg';if(objectURL)URL.revokeObjectURL(objectURL);objectURL=URL.createObjectURL(blob);preview.innerHTML='<img class="instant-photo" alt="'+e(t('instants.photoAlt'))+'" src="'+objectURL+'">';sync()
- }catch(ex){if(n===rev)status(ex.message||t('instants.invalidPhoto'))}finally{URL.revokeObjectURL(url)}
+ }catch(ex){if(n===rev){preview.textContent=ex.message||t('instants.invalidPhoto');status(preview.textContent)}}finally{URL.revokeObjectURL(url)}
 }
 async function record(){
  if(recording||busy)return;

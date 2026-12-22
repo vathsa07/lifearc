@@ -1,5 +1,8 @@
 // Pure device-local focus-session rules. Timer completion is not a logged win.
-export const FOCUS_MINUTES=Object.freeze([10,20,30]);
+export const FOCUS_MINUTES=Object.freeze([10,20,30,45,60]);
+export const FOCUS_MIN=1,FOCUS_MAX=180;
+export const validFocusMinutes=n=>Number.isInteger(n)&&n>=FOCUS_MIN&&n<=FOCUS_MAX;
+const validFocusName=name=>typeof name==='string'&&name.length<=60&&!/[\u0000-\u001f\u007f]/.test(name);
 export const ACTIONS=Object.freeze({
  move:{focus:'health',icon:'Activity'},
  reset:{focus:'health',icon:'Heart'},
@@ -16,17 +19,17 @@ export function actionChoices(focus,day){
  return [...[...ids.slice(n),...ids.slice(0,n)].slice(0,2),'custom']
 }
 const validDay=day=>typeof day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(day);
-export function createFocus(day,action,minutes,now){
- if(!validDay(day)||!Object.hasOwn(ACTIONS,action)||!FOCUS_MINUTES.includes(minutes)||!Number.isFinite(now))throw Error('invalid focus');
- return {day,action,minutes,phase:'running',end:now+minutes*60000,remaining:minutes*60000}
+export function createFocus(day,action,minutes,now,name=''){
+ if(!validDay(day)||!Object.hasOwn(ACTIONS,action)||!validFocusMinutes(minutes)||!Number.isFinite(now)||!validFocusName(name)||(action!=='custom'&&name!==''))throw Error('invalid focus');
+ return {day,action,minutes,phase:'running',end:now+minutes*60000,remaining:minutes*60000,...(name.trim()?{name:name.trim()}:{})}
 }
 export function validFocus(value,day){
- if(!value||!validDay(day)||value.day!==day||!Object.hasOwn(ACTIONS,value.action)||!FOCUS_MINUTES.includes(value.minutes)||!['running','paused','ready'].includes(value.phase))return null;
+ if(!value||!validDay(day)||value.day!==day||!Object.hasOwn(ACTIONS,value.action)||!validFocusMinutes(value.minutes)||(value.name!==undefined&&(!validFocusName(value.name)||value.action!=='custom'))||!['running','paused','ready'].includes(value.phase))return null;
  if(!Number.isFinite(value.end)||!Number.isFinite(value.remaining)||value.remaining<0||value.remaining>value.minutes*60000)return null;
  if(value.phase==='running'&&(value.end<=0||value.remaining===0))return null;
  if(value.phase==='paused'&&(value.remaining===0||value.end!==0))return null;
  if(value.phase==='ready'&&(value.end!==0||value.remaining!==0))return null;
- return {day:value.day,action:value.action,minutes:value.minutes,phase:value.phase,end:value.end,remaining:value.remaining}
+ return {day:value.day,action:value.action,minutes:value.minutes,phase:value.phase,end:value.end,remaining:value.remaining,...(value.name?.trim()?{name:value.name.trim()}:{})}
 }
 export function remainingFocus(s,now){
  if(!s)return 0;

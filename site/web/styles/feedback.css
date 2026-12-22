@@ -131,3 +131,36 @@
 .name-review{display:flex;align-items:center;gap:var(--s8);padding:var(--s12);margin-bottom:var(--s16);background:var(--panel);border:1px solid var(--line);border-radius:var(--r8)}
 .name-review p{flex:1;font-size:var(--f12);color:var(--muted)}
 .name-review button{flex-shrink:0;white-space:nowrap}
+
+/* Photo capture surface: two direct native sources and a single processed preview. */
+.photo-picker-v2{gap:var(--s8)}
+.photo-picker-v2 [hidden]{display:none!important}
+.photo-picker-v2 .photo-stage{position:relative;display:grid;place-items:center;min-height:174px;overflow:hidden;isolation:isolate;border:1px solid var(--surface-line);border-radius:var(--r16);background:var(--panel2);padding:var(--s16)}
+.photo-placeholder{display:grid;justify-items:center;text-align:center;gap:var(--s8);max-width:250px}
+.photo-art{display:grid;place-items:center;width:64px;height:64px;border:1px solid var(--game-purple);border-radius:var(--r16);background:var(--game-purple-bg);color:var(--game-purple)}
+.photo-art .ui-icon{width:32px;height:32px}
+.photo-placeholder strong{font-size:var(--f16);color:var(--text)}
+.photo-placeholder small{font-size:var(--f12);color:var(--muted);line-height:1.4}
+.photo-corner{position:absolute;width:18px;height:18px;border-color:var(--line);border-style:solid;border-width:0;pointer-events:none;z-index:1}
+.photo-corner.top-left{top:12px;left:12px;border-top-width:2px;border-left-width:2px;border-top-left-radius:var(--r8)}
+.photo-corner.top-right{top:12px;right:12px;border-top-width:2px;border-right-width:2px;border-top-right-radius:var(--r8)}
+.photo-corner.bottom-left{bottom:12px;left:12px;border-bottom-width:2px;border-left-width:2px;border-bottom-left-radius:var(--r8)}
+.photo-corner.bottom-right{bottom:12px;right:12px;border-bottom-width:2px;border-right-width:2px;border-bottom-right-radius:var(--r8)}
+.photo-preview-slot{width:100%;min-width:0;overflow-wrap:anywhere;font-size:var(--f12);text-align:center}
+.photo-preview-slot:has(>div:empty){display:none}
+.photo-preview-slot .proof-preview{min-height:0;text-align:center;border:0;background:transparent;padding:var(--s4)}
+.photo-picker-v2[data-has-image=true] .photo-stage{padding:var(--s8);background:var(--bg);min-height:0}
+.photo-picker-v2[data-has-image=true] .photo-corner{display:none}
+.photo-preview-slot img,.photo-preview-slot .daily-preview,.photo-preview-slot .instant-photo{display:block;width:100%;max-width:100%;max-height:270px;object-fit:contain;border-radius:var(--r8);margin:0 auto}
+.photo-picker-v2 .photo-sources{display:grid;grid-template-columns:1fr 1fr;gap:var(--s8)}
+.photo-picker-v2 .photo-sources button{display:flex;justify-content:center;align-items:center;gap:var(--s8);min-height:52px;border:1px solid var(--line);border-radius:var(--r8);padding:var(--s8);background:var(--panel);color:var(--text);font-weight:600;font-size:var(--f14);white-space:nowrap}
+.photo-picker-v2 .photo-sources .photo-source-camera{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.photo-picker-v2 .photo-sources svg{width:22px;height:22px;flex:none}
+.photo-picker-v2 .photo-sources span,.photo-picker-v2 .photo-selection span{font-size:inherit;color:inherit}
+.photo-selection{display:flex;align-items:center;gap:var(--s8);padding:var(--s4) var(--s8);background:var(--panel);border-radius:var(--r8);font-size:var(--f12);color:var(--muted)}
+.photo-selection-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.photo-clear{display:flex;align-items:center;gap:var(--s4);min-height:var(--tap);border:0;background:transparent;color:var(--danger);padding:var(--s4);font-size:var(--f12);font-weight:600}
+.photo-clear .ui-icon{width:16px;height:16px;flex:none}
+.photo-state{font-size:var(--f12);color:var(--muted);text-align:center}
+.photo-picker-shell.daily-upload>strong{display:block;margin-bottom:var(--s4);font-size:var(--f14);color:var(--text)}
+@media(max-width:345px){.photo-picker-v2 .photo-sources button{font-size:var(--f12);gap:var(--s4)}.photo-picker-v2 .photo-stage{min-height:150px}}
