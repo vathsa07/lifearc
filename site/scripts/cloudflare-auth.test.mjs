@@ -45,6 +45,27 @@ test('independent login age gate, same-origin requests, and spoofed identity fai
  assert.equal((await (await h.req('/api/life/money',{headers:spoof})).json()).signedIn,false);
  assert.equal(safeReturn('//evil.test',origin),'/');assert.equal(safeReturn('/\\evil.test',origin),'/');assert.equal(safeReturn('/?crew=abc',origin),'/?crew=abc');
 });
+test('login and signout form pages preserve same-origin POSTs without exposing cross-origin referrers',async()=>{
+ const h=harness();
+ for(const path of ['/','/index.html','/auth/google','/auth/signout']){
+  const response=await h.req(path);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('Referrer-Policy'),'same-origin',path);
+ }
+ for(const invalid of ['null','https://evil.test','']){
+  const rejected=await h.req('/auth/google',{form:{adult:'yes'},headers:{Origin:invalid}});
+  assert.equal(rejected.status,403);
+  assert.match(await rejected.text(),/blocked for security/);
+ }
+ const start=await h.req('/auth/google',{form:{adult:'yes'}});
+ assert.equal(start.status,303);
+ assert.equal(start.headers.get('Referrer-Policy'),'no-referrer');
+ assert.equal(new URL(start.headers.get('location')).origin,'https://accounts.google.com');
+ const invalidCallback=await h.req('/auth/google/callback?state=invalid');
+ assert.equal(invalidCallback.status,400);
+ assert.equal(invalidCallback.headers.get('Referrer-Policy'),'no-referrer');
+});
+
 test('Google callback verifies signature, nonce, audience and email; state is one-time',async()=>{
  const h=harness();
  for(const bad of [{aud:'other'},{nonce:'wrong'},{email_verified:false},{iss:'evil'},{exp:0}]){

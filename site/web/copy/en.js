@@ -10,6 +10,7 @@ export default {
     "signOutHelp": "Your account progress stays saved. Local-only data on this device will be cleared.",
     "back": "Return to LifeArc",
     "failed": "Sign-in could not be completed. Return to LifeArc and try again.",
+    "formOriginFailed": "The request was blocked for security. Open LifeArc in your browser and try again.",
     "ageRequired": "Confirm that you are 18 or older to continue.",
     "unavailable": "Account service is unavailable. Try again later.",
     "full": "The pilot is full. Please try again when more places are available."

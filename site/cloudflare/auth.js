@@ -44,11 +44,17 @@ function html(content,status=200,cookies=[],clear=false){
  const h=headers();h.set('Content-Type','text/html; charset=utf-8');if(clear){h.set('Clear-Site-Data','"storage"');h.set('Content-Security-Policy',"default-src 'none'; style-src 'self'; script-src 'self'; form-action 'self' https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'")}for(const c of cookies)h.append('Set-Cookie',c);
  return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(T.title)+'</title><link rel="stylesheet" href="/lifearc.css"></head><body><main class="onboarding"><section class="ui-card"><h1>'+esc(T.title)+'</h1>'+content+'</section></main>'+(clear?'<script src="/cloudflare-session.js"></script>':'')+'</body></html>',{status,headers:h});
 }
+// A no-referrer policy on a document containing a POST form causes browsers
+// to send Origin: null, including for a same-origin form submission. Keep
+// referrers private from other origins while preserving the Origin CSRF check.
+function formPage(content){
+ const response=html(content);response.headers.set('Referrer-Policy','same-origin');return response;
+}
 const failed=(message=T.failed,status=400,cookies=[])=>html('<p>'+esc(message)+'</p><p><a class="ui-button ui-secondary" href="/">'+esc(T.back)+'</a></p>',status,cookies);
 const expired=()=>cookie(STATE,'',0);
 const sessionExpired=()=>cookie(SESSION,'',0);
 function startPage(path){
- return html('<p>'+esc(T.intro)+'</p><form method="post" action="/auth/google" class="stack"><input type="hidden" name="return_to" value="'+esc(path)+'"><label class="choice"><input type="checkbox" name="adult" value="yes" required> '+esc(T.adult)+'</label><p class="muted">'+esc(T.privacy)+'</p><button type="submit" class="ui-button ui-primary">'+esc(T.signIn)+'</button><a class="ui-button ui-text" href="/">'+esc(T.back)+'</a></form>');
+ return formPage('<p>'+esc(T.intro)+'</p><form method="post" action="/auth/google" class="stack"><input type="hidden" name="return_to" value="'+esc(path)+'"><label class="choice"><input type="checkbox" name="adult" value="yes" required> '+esc(T.adult)+'</label><p class="muted">'+esc(T.privacy)+'</p><button type="submit" class="ui-button ui-primary">'+esc(T.signIn)+'</button><a class="ui-button ui-text" href="/">'+esc(T.back)+'</a></form>');
 }
 let cache={keys:[],expires:0};
 async function googleKeys(fetcher,now,refresh=false){
@@ -82,7 +88,7 @@ async function session(req,db,now){
 }
 async function start(req,env,url,now){
  if(req.method==='GET')return startPage(safeReturn(url.searchParams.get('return_to'),url.origin));
- if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return failed(T.failed,403);
+ if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return failed(T.formOriginFailed,403);
  if(!req.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded'))return failed(T.failed,415);
  // Bound the form body even when no Content-Length is supplied.
  const reader=req.body?.getReader();if(!reader)return failed();
@@ -119,8 +125,8 @@ async function callback(req,env,url,now,fetcher){
  }catch{return failed(T.failed,400,[expired()])}
 }
 async function signOut(req,env,url){
- if(req.method==='GET')return html('<p>'+esc(T.signOutHelp)+'</p><form method="post" action="/auth/signout"><button class="ui-button ui-primary" type="submit">'+esc(T.signOut)+'</button></form><p><a href="/">'+esc(T.back)+'</a></p>');
- if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return failed(T.failed,403);
+ if(req.method==='GET')return formPage('<p>'+esc(T.signOutHelp)+'</p><form method="post" action="/auth/signout"><button class="ui-button ui-primary" type="submit">'+esc(T.signOut)+'</button></form><p><a href="/">'+esc(T.back)+'</a></p>');
+ if(req.method!=='POST'||req.headers.get('Origin')!==url.origin)return failed(T.formOriginFailed,403);
  const token=getCookie(req,SESSION);if(token)await run(env.DB,'DELETE FROM google_auth_sessions WHERE token_hash=?',await digest(token));
  return html('<p>'+esc(T.signOutHelp)+'</p><p><a class="ui-button ui-primary" href="/">'+esc(T.back)+'</a></p>',200,[sessionExpired(),expired()],true);
 }
