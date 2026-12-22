@@ -35,13 +35,13 @@ function configured(env,url){
  try{const u=new URL(env.APP_ORIGIN);if(u.protocol!=='https:'||u.origin!==env.APP_ORIGIN||u.origin!==url.origin)return false}catch{return false}
  return !!(env.DB&&env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET);
 }
-const headers=()=>new Headers({'Cache-Control':'no-store, private','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});
+const headers=()=>new Headers({'Cache-Control':'no-store, private','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'self'; form-action 'self' https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'"});
 function redirect(location,cookies=[]){
  const h=headers();h.set('Location',location);for(const c of cookies)h.append('Set-Cookie',c);
  return new Response(null,{status:303,headers:h});
 }
 function html(content,status=200,cookies=[],clear=false){
- const h=headers();h.set('Content-Type','text/html; charset=utf-8');if(clear){h.set('Clear-Site-Data','"storage"');h.set('Content-Security-Policy',"default-src 'none'; style-src 'self'; script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")}for(const c of cookies)h.append('Set-Cookie',c);
+ const h=headers();h.set('Content-Type','text/html; charset=utf-8');if(clear){h.set('Clear-Site-Data','"storage"');h.set('Content-Security-Policy',"default-src 'none'; style-src 'self'; script-src 'self'; form-action 'self' https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'")}for(const c of cookies)h.append('Set-Cookie',c);
  return new Response('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(T.title)+'</title><link rel="stylesheet" href="/lifearc.css"></head><body><main class="onboarding"><section class="ui-card"><h1>'+esc(T.title)+'</h1>'+content+'</section></main>'+(clear?'<script src="/cloudflare-session.js"></script>':'')+'</body></html>',{status,headers:h});
 }
 const failed=(message=T.failed,status=400,cookies=[])=>html('<p>'+esc(message)+'</p><p><a class="ui-button ui-secondary" href="/">'+esc(T.back)+'</a></p>',status,cookies);

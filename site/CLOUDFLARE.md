@@ -106,3 +106,13 @@ after account setup. Automated tests use a local D1-compatible SQLite mock and
 locally signed test tokens; these cannot establish real OAuth provider consent
 or Cloudflare quota/CPU performance. Monitor logs without capturing token,
 session-cookie or finance payloads.
+
+## Workers Builds
+
+Keep the account-specific configuration outside Git. For a new Worker choose
+production branch `cloudflare-pilot`, root directory `site`, and a build command
+that runs `npm run configure:cloudflare -- "$PILOT_ORIGIN" "$PILOT_DB_ID"` before
+`npm run build:cloudflare`. Set the origin and database ID only in private
+Cloudflare build settings. Use `npx wrangler deploy` as deploy command and disable
+other-branch preview builds. Initialize the D1 migrations separately before live
+sign-in. Never commit secrets or account-specific config to Git.
