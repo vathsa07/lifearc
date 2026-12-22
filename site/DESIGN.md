@@ -112,3 +112,11 @@ Open Settings → Appearance and switch dark/light/system. Verify the
 calendar, crew invite and Character still function; on a physical iPhone
 and Android, verify layout and Home Screen installation before broad
 release. The pilot still lacks public photo upload while R2 is unavailable.
+
+### Pilot feedback — v2.7
+- Progress opens on Week; Habits, Goals, Check-in and Money take the same navigation pattern, respecting existing tool entitlements. Goal setup defaults to an editable one-week deadline and one small step.
+- The weekly strip shows private scratch marks in blue and actual logged wins in green. A scratch never grants XP, changes a verified streak, or creates a shared win.
+- Budget fill uses meaningful semantic green/yellow/red gradients and matching text, not colour alone. Mood faces are a targeted exception to monochrome navigation icons.
+- Mini-game artwork uses four modest semantic accent colours; selected tabs have a clear filled state. Game styles use stable identifiers independent of copy.
+- The native image picker offers camera/gallery choices through one existing input; the browser controls the system UI. Existing required proof, private image processing and moderation remain in place.
+- Map is paused. City and home features are hidden from primary navigation; earned city/home content remains accessible in Settings > Archived extras. Audio is deferred to the next version.

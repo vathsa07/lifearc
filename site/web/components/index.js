@@ -1,3 +1,4 @@
+import {enhancePhotos} from './photo-picker.js';
 import {t as tr} from '../copy/index.js';
 import {icon,glyphIcon} from './icons.js';
 export {icon};
@@ -52,6 +53,7 @@ function upgradeIcons(el){
 }
 function upgrade(root){
  if(!root?.querySelectorAll)return;
+ enhancePhotos(root);
  const match=s=>[...(root.matches?.(s)?[root]:[]),...root.querySelectorAll(s)];
  for(const [selector,names] of classes)for(const el of match(selector))el.classList.add(...names.split(' '));
  for(const el of match(iconSlots))upgradeIcons(el);

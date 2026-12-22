@@ -1,5 +1,5 @@
 import {t as tr} from './copy/index.js';
-import {FOCUS_CHOICES,FLAG_DEFS,experienceFlags,preferredTool,focusTools} from './experience-rules.js';
+import {FOCUS_CHOICES,FLAG_DEFS,experienceFlags,preferredTool,focusTools,retiredFeatures} from './experience-rules.js';
 import {analyticsTrack} from './analytics.js';
 const KEY="lifearc.experience.v1";
 const read=()=>{try{return JSON.parse(localStorage.getItem(KEY))||null}catch{return null}};
@@ -25,8 +25,9 @@ export function updateExperience(days){
  if(!prefs.legacy)for(const f of next)if(!prev.has(f))analyticsTrack('flag_unlocked',f);
  if(next.some(f=>!prev.has(f))){prefs={...prefs,unlocked:[...prev,...next.filter(f=>!prev.has(f))]};persist(prefs)}
 }
-export const featureEnabled=f=>experienceFlags(prefs,earned).includes(f);
-export const featureList=()=>FLAG_DEFS.map(([id,name,days])=>({id,name,days,enabled:featureEnabled(id)}));
+export const featureEarned=f=>experienceFlags(prefs,earned).includes(f);
+export const featureEnabled=f=>!retiredFeatures.has(f)&&featureEarned(f);
+export const featureList=()=>FLAG_DEFS.filter(([id])=>!retiredFeatures.has(id)).map(([id,name,days])=>({id,name,days,enabled:featureEnabled(id)}));
 export function enablePrivateTool(id){if(!['habits','goals','money','mood'].includes(id)||!prefs)return false;if(!featureEnabled(id))analyticsTrack('flag_unlocked',id);prefs={...prefs,unlocked:[...new Set([...(prefs.unlocked||[]),id])]};persist(prefs);return true}
 // Existing users can restore access on a different browser without altering any earned state.
 export function restoreExtras(){if(!prefs)return; prefs={...prefs,legacy:true,unlocked:FLAG_DEFS.map(x=>x[0])};persist(prefs)}
