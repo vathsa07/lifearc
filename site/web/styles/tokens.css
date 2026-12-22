@@ -1,8 +1,8 @@
-/* LifeArc design tokens. Default follows the device colour scheme. */
+/* LifeArc design tokens. Dark by default; Settings can follow the device or use light. */
 :root{
  color-scheme:dark;
- --bg:#141619;--panel:#1e2125;--panel2:#292d32;--line:#737d89;
- --text:#f4f5f7;--muted:#b8c0ca;--accent:#b6c3ff;--primary:#b6c3ff;--on-primary:#17234d;
+ --bg:#141619;--panel:#1e2125;--panel2:#292d32;--line:#737d89;--surface-line:#353b43;
+ --text:#f4f5f7;--muted:#b8c0ca;--accent:#ffb66f;--primary:#ffb66f;--on-primary:#27201b;
  --success:#a8dfbd;--success-bg:#233a2d;--warning:#f3d397;--warning-bg:#3c3021;--danger:#ffb4b4;--danger-bg:#432729;
  --teal:var(--success);--arc-midnight:var(--bg);--arc-panel:var(--panel);--arc-line:var(--line);--arc-lilac:var(--accent);--arc-blush:var(--accent);--arc-gold:var(--warning);--arc-mint:var(--success);--arc-ink:var(--on-primary);
  --sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
@@ -14,13 +14,13 @@
 }
 @media(prefers-color-scheme:light){:root:not([data-theme=dark]){
  color-scheme:light;
- --bg:#f4f5f7;--panel:#fff;--panel2:#e9ecf0;--line:#727b89;
- --text:#20252b;--muted:#465260;--accent:#304ab5;--primary:#304ab5;--on-primary:#fff;
+ --bg:#f4f5f7;--panel:#fff;--panel2:#e9ecf0;--line:#727b89;--surface-line:#d9dde2;
+ --text:#20252b;--muted:#465260;--accent:#984809;--primary:#984809;--on-primary:#fff;
  --success:#176239;--success-bg:#e0f2e5;--warning:#744a09;--warning-bg:#fff1d5;--danger:#a32632;--danger-bg:#fbe5e6
 }}
 :root[data-theme=light]{
  color-scheme:light;
- --bg:#f4f5f7;--panel:#fff;--panel2:#e9ecf0;--line:#727b89;
- --text:#20252b;--muted:#465260;--accent:#304ab5;--primary:#304ab5;--on-primary:#fff;
+ --bg:#f4f5f7;--panel:#fff;--panel2:#e9ecf0;--line:#727b89;--surface-line:#d9dde2;
+ --text:#20252b;--muted:#465260;--accent:#984809;--primary:#984809;--on-primary:#fff;
  --success:#176239;--success-bg:#e0f2e5;--warning:#744a09;--warning-bg:#fff1d5;--danger:#a32632;--danger-bg:#fbe5e6
 }

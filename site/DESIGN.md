@@ -81,3 +81,34 @@ labeled as a sample, not an account's progress. No account logic or data
 is changed. Actual Home Screen installation should be verified on iOS
 Safari and Android Chrome; an earlier installed shortcut may retain its
 old artwork until it is re-added.
+
+## Pilot dark-first refresh and Today's Focus
+
+The signed-in app now begins in dark mode, matching the welcome surface and
+warm-orange brand mark. Settings → Appearance can explicitly choose dark,
+light or the device theme. Shared tokens remain the source of truth; the
+new palette retains the automated AA contrast checks. A quieter decorative
+surface border, actual character art and crew photography give Today,
+Progress, Crew and Character consistent identity while keeping the four
+tabs and all existing actions.
+
+Today's Focus is one optional card below the real-win capture. Its ideas
+rotate by the user's existing focus (Health, Career, Money, Mix), with an
+unrestricted "Do my own task" choice. Choose 10, 20 or 30 minutes; the
+deadline is device-local, pause/resume is supported, and returning to the
+app recalculates the time from the saved deadline. A session expires on the
+next India calendar day. The timer is not proof, cannot award XP, does not
+create a public post, and sends no data or background notifications.
+After the timer, the ordinary real-win proof flow is still required.
+The session is included in device export, cleared on account changes,
+local reset and account deletion, and stops once a real win is logged.
+It does not sync between devices. No changes to APIs, migrations, squad
+logic, authentication, or earned feature flags are needed.
+
+User test: Choose Focus during onboarding; on Today start a 10-minute
+session, pause, navigate away, reopen, resume, finish and log a real win.
+Check that no progress is awarded until the existing proof is submitted.
+Open Settings → Appearance and switch dark/light/system. Verify the
+calendar, crew invite and Character still function; on a physical iPhone
+and Android, verify layout and Home Screen installation before broad
+release. The pilot still lacks public photo upload while R2 is unavailable.
