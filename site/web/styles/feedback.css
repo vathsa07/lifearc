@@ -89,3 +89,45 @@
 
 .bottom button.active,.nav button.active{background:var(--primary);color:var(--on-primary)}
 .bottom button.active .glyph,.nav button.active .glyph{color:var(--on-primary)}
+
+/* Quest cards must keep their action labels on one line at mobile widths. */
+.ideas-home .today-greeting{margin-bottom:var(--s16)}
+.ideas-home .today-section{margin-top:0}
+.ideas-home-tools{margin:var(--s16) 0}
+.ideas-home-tools button{width:100%}
+.quest.simple-quest.ui-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:var(--s12);align-items:center}
+.quest.simple-quest .qbody{min-width:0;overflow-wrap:normal}
+.quest.simple-quest .qactions{display:flex;flex-shrink:0;gap:var(--s4);min-width:max-content;white-space:nowrap;overflow-wrap:normal}
+.quest.simple-quest .qactions .primary{width:auto;min-width:64px;min-height:var(--tap);padding:var(--s8) var(--s12);white-space:nowrap;word-break:normal}
+.quest.simple-quest .qactions .swap-quest{width:44px;min-height:var(--tap);flex-shrink:0;padding:0}
+.quest.simple-quest .meta{display:flex;gap:var(--s4);flex-wrap:wrap}
+.quest.simple-quest .meta .quest-xp{margin-left:0;white-space:nowrap}
+.bottom button.active .glyph,.nav button.active .glyph{color:var(--accent)}
+
+/* Metro: all destinations remain visible; only adjacent open cells are playable. */
+.metro-grid{padding:0;gap:var(--s4);width:100%;grid-template-columns:repeat(5,minmax(0,1fr))}
+.metro-grid button{width:100%;min-height:0!important;aspect-ratio:1;position:relative;padding:0;opacity:1;color:var(--muted);background:var(--panel2);border:1px solid var(--surface-line)}
+.metro-grid button .ui-icon{width:20px;height:20px;flex-shrink:0}
+.metro-grid button.metro-ticket{color:var(--game-orange);background:var(--game-orange-bg);border-color:var(--game-orange)}
+.metro-grid button.metro-station{color:var(--game-purple);background:var(--game-purple-bg);border-color:var(--game-purple)}
+.metro-grid button.metro-collected{color:var(--game-green);background:var(--panel2)}
+.metro-grid button.blocked{background:var(--bg);color:var(--muted);border-style:dashed}
+.metro-grid button.near:not(.current){outline:2px solid var(--game-green);outline-offset:-2px}
+.metro-grid button.current{color:var(--game-blue);background:var(--game-blue-bg);border:2px solid var(--game-blue)}
+.metro-grid button:disabled{opacity:1}
+.metro-status{gap:var(--s8);align-items:center}
+.metro-status span,.metro-legend span{display:inline-flex;align-items:center;gap:var(--s4)}
+.metro-status span .ui-icon,.metro-legend .ui-icon{width:18px;height:18px;flex-shrink:0}
+.metro-target,.metro-legend{font-size:var(--f12);color:var(--muted)}
+.metro-legend{display:flex;flex-wrap:wrap;gap:var(--s8) var(--s12)}
+.metro-actions{display:grid;grid-template-columns:1fr 1fr;gap:var(--s8)}
+.metro-result-note{text-align:center;color:var(--muted)}
+@media(max-width:370px){
+ .quest.simple-quest.ui-row{grid-template-columns:40px minmax(0,1fr);gap:var(--s8)}
+ .quest.simple-quest .qactions{grid-column:2;justify-content:flex-end}
+ .quest.simple-quest .qactions .primary{flex:1}
+}
+.step-hero.step-hero-compact{grid-template-columns:1fr}
+.name-review{display:flex;align-items:center;gap:var(--s8);padding:var(--s12);margin-bottom:var(--s16);background:var(--panel);border:1px solid var(--line);border-radius:var(--r8)}
+.name-review p{flex:1;font-size:var(--f12);color:var(--muted)}
+.name-review button{flex-shrink:0;white-space:nowrap}

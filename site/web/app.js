@@ -1,3 +1,4 @@
+import {accountProfile} from './account-profile.js';
 import {clearInstants} from './instants.js';
 import {assistantCard,configureAssistant} from './assistant.js';
 import {assistantFeature} from './assistant-rules.js';
@@ -22,6 +23,7 @@ import {ERAS,CLOCK,PARTY,TWISTS,dailyIndex,cleanPlay} from './era.js';
 import {ARC_FASHION as FITS,arcFitOwned} from './arc-rules.js';
 import {FORMS,SEASONS,QUESTS,SIDE,ALL,dayKey,seasonInfo,freshState,stats,done,daily,complete,reveal,seasonForms,safeState,INTERESTS,cleanInterests,streak,COLLECTIBLES,collectibleStatus,openCollectible,equipCollectible} from './engine.js';
 const KEY="lifearc.v1", MODE_KEY="lifearc.serverMode.v1";
+const googlePilot=document.documentElement.dataset.lifearcAuth==='google';
 let serverMode=false,user=null,serverDay=null,remoteGuild=null,guildLoaded=false,authMode='register',busy=false,booting=true,bootError='',guildError='';
 let guildRefreshTimer=null,dayRefreshTimer=null,guildRevision=0,stateRevision=0;
 let proofDraft=null,proofRevision=0;
@@ -31,7 +33,14 @@ let state;try{state=safeState(JSON.parse(localStorage.getItem(KEY)))}catch{state
 initExperience(!!state.profile.consent);
 const presentationOf=v=>v==='female'?'female':'male';
 const play=()=>state.play=cleanPlay(state.play);
-const identity=()=>{const p=arcProfile(),v=p?{...state.profile,name:p.alias,avatar:p.fit,characterPresentation:p.model,era:p.era,reminder:p.reminder}:{...state.profile,era:play().era,reminder:state.reminder};return {...v,avatar:arcFitOwned(v.avatar,arcDays())?v.avatar:'iris'}};
+const identity=()=>{const v=arcProfile()||googlePilot?accountProfile(state.profile,arcProfile(),true):{...state.profile,era:play().era,reminder:state.reminder};return {...v,avatar:arcFitOwned(v.avatar,arcDays())?v.avatar:'iris'}};
+let nameNeedsReview=false;
+function adoptAccountProfile(){
+ const p=arcProfile();if(!arcSignedIn()||!p)return;
+ // Mirror confirmed settings for older modules that prefill nicknames from the device.
+ state.profile=accountProfile(state.profile,p,true);state.reminder=p.reminder;
+ selected=state.profile.avatar;selectedPresentation=presentationOf(state.profile.characterPresentation);save();
+}
 configureShareCard(()=>({fit:identity().avatar,model:identity().characterPresentation}));
 async function syncLook(patch={}){const p=identity();return arcSaveProfile({alias:p.name,model:presentationOf(p.characterPresentation),fit:p.avatar,era:p.era,reminder:p.reminder||'',...patch})}
 async function changeLook(patch,local,after){if(arcSignedIn()){if(busy)return;busy=true;try{await syncLook(patch);after()}catch(ex){toast(ex.message)}finally{busy=false}}else{local();save();after()}}
@@ -39,14 +48,14 @@ async function changeLook(patch,local,after){if(arcSignedIn()){if(busy)return;bu
 let archivedOpen=false,storySession=null,activeTwist=0,partyIndex=0,memory=null,memoryTimeout=null;
 let selectedPresentation=state.profile.characterPresentation?presentationOf(state.profile.characterPresentation):'female';
 let onboardingStep=1, onboardingName='', onboardingInterests=[];
-let tab='progress', selected=state.profile.avatar, timerTicker=null, previewURL=null, toastTimer;
+let tab='today', selected=state.profile.avatar, timerTicker=null, previewURL=null, toastTimer;
 let communityOpened=false;const sharedCommunity=new URLSearchParams(location.search).has('buddy')||new URLSearchParams(location.search).get('community')==='1';
 const sharedGame=new URLSearchParams(location.search).get('game'),sharedAdventure=new URLSearchParams(location.search).get('adventure')==='1',sharedHome=new URLSearchParams(location.search).get('home')==='1';let sharedOpened=false,adventureOpened=false,homeOpened=false,adventureRefreshTimer=null,homeRefreshTimer=null;
 const app=document.querySelector('#app'), modal=document.querySelector('#modal');
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n).toLocaleString('en-IN');
-const date=()=>serverMode?(serverDay||indiaDate()):dayKey();
-const nav=[['progress','ChartNoAxesColumnIncreasing',tr("common.progress")],['today','House',tr("common.today")],['guild','Users',tr("common.crew")],['me','UserRound',tr("common.character")]];
+const date=()=>serverMode||googlePilot?(serverDay||indiaDate()):dayKey();
+const nav=[['today','House',tr("common.today")],['progress','ChartNoAxesColumnIncreasing',tr("common.progress")],['guild','Users',tr("common.crew")],['me','UserRound',tr("common.character")]];
 function save(){if(serverMode)return true;try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch{toast(tr("errors.common_storage_is_unavailable_progress_can_only_be"));return false}}
 function toast(t){const el=document.querySelector('#toast');el.textContent=t;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),3200)}
 function brand(){return '<div class="brand arc2-brand"><img class="brandmark brand-logo" src="/lifearc-mark-192.png" alt="" width="32" height="32"><span>'+tr("googleAuth.brand")+'</span></div>'}
@@ -105,10 +114,20 @@ function adventureJournal(){
  const entries=state.completions.filter(c=>ALL.find(q=>q.id===c.id)?.adventure||c.id.startsWith('side-')).slice().reverse();
  return ("<details class=\"quiet-details\"><summary>"+tr("common.adventure_memories"))+entries.length+')</summary>'+(entries.length?'<div class="memory-list">'+entries.slice(0,30).map(c=>{const q=ALL.find(q=>q.id===c.id);return '<div>'+questIcon(q)+'<span><strong>'+e(q.title)+'</strong><small>'+e(c.day)+' · +'+c.xp+(tr("common.xp")+"</small></span></div>")}).join('')+'</div>':("<p class=\"muted\">"+tr("common.your_completed_adventures_will_appear_here")+"</p>"))+'</details>';
 }
-function growth(){
- const s=stats(state,date()), qs=daily(state,date()), finished=s.today.filter(x=>!x.id.startsWith('side-')).length, side=SIDE.find(q=>q.id===state.revealed[date()]), run=streak(state,date());
- return ("<button class=\"simple-link back-link\" data-nav=\"today\">"+tr("common.today")+"</button><div class=\"today-greeting\"><div><div class=\"date-small\">")+new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'short'}).format(new Date())+("</div><h1>"+tr("common.hey"))+e(state.profile.name)+("!</h1></div><button class=\"streak-chip\" data-action=\"streak-info\" aria-label=\""+tr("common.active_day_streak")+"\">🔥 <b>")+run+("</b>"+tr("common.day"))+(run===1?'':'s')+("</button></div><section class=\"hero today-hero\"><div class=\"info\"><div class=\"level-tag\">"+tr("common.level"))+s.level+'</div><h2>'+e(s.form.name)+'</h2><div class="xp-line"><strong>'+fmt(s.xp)+(tr("common.xp")+"</strong><small>")+(250-s.levelXP)+(tr("common.to_next_level")+"</small></div>")+bar(s.levelXP/250*100)+("<button class=\"simple-link\" data-nav=\"hero\">"+tr("common.my_hero")+"</button></div>")+avatar(s.form)+'</section>'+collectionCard()+("<div class=\"sectiontop today-section\"><div><h2>"+tr("common.today_s_quests")+"</h2><p class=\"muted\">")+(finished===3?tr("common.all_done_enjoy_the_rest_of_your"):tr("common.choose_a_challenge_and_earn_xp"))+'</p></div><span class="quest-count">'+finished+(tr("common.3_done")+"</span></div><div class=\"daily-track\" aria-label=\"")+finished+' of 3 quests complete">'+[0,1,2].map(i=>'<i class="'+(i<finished?'filled':'')+'"></i>').join('')+'</div><div class="questlist">'+qs.map(q=>questCard(q,s)).join('')+(!qs.length?("<div class=\"notice\">"+tr("emptyStates.common_nothing_left_today_rest_or_try_again")+"</div><button class=\"secondary\" data-action=\"restore\">"+tr("common.show_quests_again")+"</button>"):'')+'</div><div class="hidden mystery-card">'+questIcon(side)+'<div class="content"><h3>'+e(side?side.title:tr("common.mystery_mission"))+'</h3><div class="meta">'+e(side?tr("common.reward")+side.reward:tr("common.a_surprise_activity"))+'</div></div>'+(side?(done(state,side.id,date())?("<span class=\"done\">"+tr("common.done")+"</span>"):'<button class="primary" data-action="quest" data-id="'+side.id+("\">"+tr("common.start")+"</button>")):("<button class=\"primary\" data-action=\"reveal\">"+tr("common.reveal")+"</button>"))+("</div><details class=\"quiet-details\"><summary>"+tr("common.how_do_quests_work")+"</summary><p>"+tr("common.choose_a_quest_do_it_in_real")+"</p></details>");
+function growthIntro({front=false}={}){
+ const run=streak(state,date());
+ return (front?'':"<button class=\"simple-link back-link\" data-nav=\"today\">"+tr("common.today")+"</button>")+("<div class=\"today-greeting\"><div><div class=\"date-small\">")+new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'short',timeZone:'Asia/Kolkata'}).format(new Date())+("</div><h1>"+(identity().name?tr("today.greeting",{name:e(identity().name)}):tr("common.today")))+("</h1></div><button class=\"streak-chip\" data-action=\"streak-info\" aria-label=\""+tr("common.active_day_streak")+"\">🔥 <b>")+run+("</b>"+tr("common.day"))+(run===1?'':'s')+("</button></div>");
 }
+function growthRewards(){const s=stats(state,date());return ("<section class=\"hero today-hero\"><div class=\"info\"><div class=\"level-tag\">"+tr("common.level"))+s.level+'</div><h2>'+e(s.form.name)+'</h2><div class="xp-line"><strong>'+fmt(s.xp)+(tr("common.xp")+"</strong><small>")+(250-s.levelXP)+(tr("common.to_next_level")+"</small></div>")+bar(s.levelXP/250*100)+("<button class=\"simple-link\" data-nav=\"hero\">"+tr("common.my_hero")+"</button></div>")+avatar(s.form)+'</section>'+collectionCard();
+}
+function ideasToday(){
+ const s=stats(state,date()),qs=daily(state,date()),finished=s.today.filter(x=>!x.id.startsWith('side-')).length,side=SIDE.find(q=>q.id===state.revealed[date()]);
+ return ("<div class=\"sectiontop today-section\"><div><h2>"+tr("common.today_s_quests")+"</h2><p class=\"muted\">")+(finished===3?tr("common.all_done_enjoy_the_rest_of_your"):tr("common.choose_a_challenge_and_earn_xp"))+'</p></div><span class="quest-count">'+finished+(tr("common.3_done")+"</span></div><div class=\"daily-track\" aria-label=\"")+finished+' of 3 quests complete">'+[0,1,2].map(i=>'<i class="'+(i<finished?'filled':'')+'"></i>').join('')+'</div><div class="questlist">'+qs.map(q=>questCard(q,s)).join('')+(!qs.length?("<div class=\"notice\">"+tr("emptyStates.common_nothing_left_today_rest_or_try_again")+"</div><button class=\"secondary\" data-action=\"restore\">"+tr("common.show_quests_again")+"</button>"):'')+'</div><div class="hidden mystery-card">'+questIcon(side)+'<div class="content"><h3>'+e(side?side.title:tr("common.mystery_mission"))+'</h3><div class="meta">'+e(side?tr("common.reward")+side.reward:tr("common.a_surprise_activity"))+'</div></div>'+(side?(done(state,side.id,date())?("<span class=\"done\">"+tr("common.done")+"</span>"):'<button class="primary" data-action="quest" data-id="'+side.id+("\">"+tr("common.start")+"</button>")):("<button class=\"primary\" data-action=\"reveal\">"+tr("common.reveal")+"</button>"))+("</div><details class=\"quiet-details\"><summary>"+tr("common.how_do_quests_work")+"</summary><p>"+tr("common.choose_a_quest_do_it_in_real")+"</p></details>");
+}
+function growth(){return growthIntro()+growthRewards()+ideasToday()}
+function todayHome(){return '<div class="ideas-home">'+growthIntro({front:true})+(nameNeedsReview?'<section class="name-review"><p>'+tr('pilotFeedback.checkAccountName')+'</p><button class="secondary" data-nav="profile">'+tr('pilotFeedback.editAccountName')+'</button></section>':'')+ideasToday()+
+ (featureEnabled('games')?'<div class="ideas-home-tools"><button class="secondary" data-nav="games">'+tr('common.games_quests')+'</button></div>':'')+
+ growthRewards()+arcToday(identity().name,avatar(),{greeting:false,showCharacter:false})+'</div>'}
 function clockCard(){
  const i=dailyIndex(date(),CLOCK.length),q=CLOCK[i],vote=play().votes[date()],answered=Number.isInteger(vote);
  return ("<section class=\"clock-card\"><div class=\"clock-top\"><div class=\"clock-icon\">✦</div><div><h2>"+tr("common.clock_it")+"</h2><p>"+tr("common.today_s_dilemma")+"</p></div><span class=\"clock-time\">"+tr("common.1_min")+"</span></div><h3>")+e(q.q)+'</h3><div class="clock-options">'+q.a.map((a,j)=>'<button data-action="clock-vote" data-id="'+j+'" class="'+(answered&&vote===j?'picked':'')+'" '+(answered?'disabled':'')+'><span>'+e(a)+'</span>'+(answered&&vote===j?'<b>✓</b>':'<span class="choice-dot"></span>')+'</button>').join('')+'</div>'+(answered?("<div class=\"clock-answer\"><strong>"+tr("common.your_take")+"</strong><p>")+e(q.r[vote])+("</p><small>"+tr("common.private_choice_no_public_ranking")+"</small></div><button class=\"secondary clock-share\" data-action=\"share-clock\">"+tr("common.share_dilemma_with_a_friend")+"</button>"):'')+'</section>';
@@ -116,7 +135,7 @@ function clockCard(){
 function today(){
  if(serverMode)return growth();
  const s=stats(state,date()),era=ERAS.find(x=>x.id===identity().era)||ERAS[0];
- return '<div class="era-welcome"><div><p>'+new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'short'}).format(new Date())+("</p><h1>"+tr("common.hey"))+e(state.profile.name)+(". <span>✦</span></h1></div><button class=\"era-change\" data-action=\"choose-era\" aria-label=\""+tr("common.choose_your_era")+"\">")+era.icon+'</button></div>'+adventureCard()+(featureEnabled('crew_home')?homeCard():'')+'<section class="era-hero" style="--era-color:'+era.color+("\"><div class=\"hero-pattern\"></div><div class=\"era-copy\"><span class=\"era-pill\">"+tr("common.my_era")+"</span><h2>")+e(era.name)+("<br><em>"+tr("common.era")+"</em></h2><p>")+e(era.line)+("</p><button class=\"era-cta\" data-nav=\"hero\">"+tr("common.style_my_avatar")+"</button><button class=\"era-subtle\" data-action=\"choose-era\">"+tr("common.switch_era")+"</button></div><div class=\"era-model\">")+avatar(s.form)+("</div><span class=\"era-level\">"+tr("common.level"))+s.level+'</span></section>'+(featureEnabled('world')?worldCard(state.completions):'')+progressCard()+dailyHub()+("<div class=\"play-section\"><h2>"+tr("common.pick_your_vibe")+"</h2><div class=\"play-tiles\"><button class=\"play-tile twist-tile\" data-action=\"plot-twist\"><span class=\"tile-art\">✷</span><strong>"+tr("common.story_game")+"</strong><small>"+tr("common.choose_your_story")+"</small></button><button class=\"play-tile match-tile\" data-action=\"memory-play\"><span class=\"tile-art\">✿</span><strong>"+tr("common.quick_match")+"</strong><small>"+tr("common.match_the_cards")+"</small></button><button class=\"play-tile circle-tile\" data-nav=\"guild\"><span class=\"tile-art\">♡</span><strong>"+tr("common.my_circle")+"</strong><small>"+tr("common.play_with_friends")+"</small></button></div></div>")+clockCard()+("<section class=\"own-growth\"><div><strong>"+tr("common.my_growth")+"</strong><small>"+tr("common.real_life_goals_on_your_terms")+"</small></div><button class=\"secondary\" data-nav=\"growth\">"+tr("common.open_quests")+"</button></section>");
+ return '<div class="era-welcome"><div><p>'+new Intl.DateTimeFormat('en-IN',{weekday:'long',day:'numeric',month:'short'}).format(new Date())+("</p><h1>"+tr("common.hey"))+e(identity().name)+(". <span>✦</span></h1></div><button class=\"era-change\" data-action=\"choose-era\" aria-label=\""+tr("common.choose_your_era")+"\">")+era.icon+'</button></div>'+adventureCard()+(featureEnabled('crew_home')?homeCard():'')+'<section class="era-hero" style="--era-color:'+era.color+("\"><div class=\"hero-pattern\"></div><div class=\"era-copy\"><span class=\"era-pill\">"+tr("common.my_era")+"</span><h2>")+e(era.name)+("<br><em>"+tr("common.era")+"</em></h2><p>")+e(era.line)+("</p><button class=\"era-cta\" data-nav=\"hero\">"+tr("common.style_my_avatar")+"</button><button class=\"era-subtle\" data-action=\"choose-era\">"+tr("common.switch_era")+"</button></div><div class=\"era-model\">")+avatar(s.form)+("</div><span class=\"era-level\">"+tr("common.level"))+s.level+'</span></section>'+(featureEnabled('world')?worldCard(state.completions):'')+progressCard()+dailyHub()+("<div class=\"play-section\"><h2>"+tr("common.pick_your_vibe")+"</h2><div class=\"play-tiles\"><button class=\"play-tile twist-tile\" data-action=\"plot-twist\"><span class=\"tile-art\">✷</span><strong>"+tr("common.story_game")+"</strong><small>"+tr("common.choose_your_story")+"</small></button><button class=\"play-tile match-tile\" data-action=\"memory-play\"><span class=\"tile-art\">✿</span><strong>"+tr("common.quick_match")+"</strong><small>"+tr("common.match_the_cards")+"</small></button><button class=\"play-tile circle-tile\" data-nav=\"guild\"><span class=\"tile-art\">♡</span><strong>"+tr("common.my_circle")+"</strong><small>"+tr("common.play_with_friends")+"</small></button></div></div>")+clockCard()+("<section class=\"own-growth\"><div><strong>"+tr("common.my_growth")+"</strong><small>"+tr("common.real_life_goals_on_your_terms")+"</small></div><button class=\"secondary\" data-nav=\"growth\">"+tr("common.open_quests")+"</button></section>");
 }
 function eraBody(){const current=identity().era;return ("<p class=\"muted\">"+tr("common.choose_how_you_want_this_chapter_to")+"</p><div class=\"era-select-grid\">")+ERAS.map(v=>'<button class="era-option '+(current===v.id?'selected':'')+'" data-action="set-era" data-id="'+v.id+'" style="--choice-color:'+v.color+'"><span>'+v.icon+'</span><strong>'+e(v.name)+'</strong><small>'+e(v.line)+'</small></button>').join('')+'</div>'}
 function wardrobe(){
@@ -155,7 +174,7 @@ function settingsPage(){return (document.documentElement.dataset.lifearcAuth==='
 function extrasPage(){
  return ("<button class=\"simple-link back-link\" data-nav=\"settings\">"+tr("common.settings_2")+"</button><h1>"+tr("common.extra_features_2")+"</h1><p class=\"muted\">"+tr("common.a_little_more_to_explore_no_rewards")+"</p><div class=\"step-extra-list\">")+featureList().map(f=>'<section class="life-card step-extra"><div><strong>'+e(catalogText(f.name))+'</strong><small>'+(f.enabled?tr("common.available"):f.days+tr("common.real_win_days_to_discover"))+'</small></div>'+(f.enabled?'<button class="secondary" data-action="open-feature" data-id="'+f.id+("\">"+tr("common.open")+"</button>"):['habits','goals','money','mood'].includes(f.id)?'<button class="secondary" data-action="enable-tool" data-id="'+f.id+("\">"+tr("common.enable")+"</button>"):("<span class=\"step-lock\">"+tr("common.locked")+"</span>"))+'</section>').join('')+'</div>'+(arcSignedIn()?("<section class=\"life-card\"><h2>"+tr("common.already_used_lifearc")+"</h2><p>"+tr("common.if_you_are_returning_on_a_new")+"</p><button class=\"secondary\" data-action=\"restore-extras\">"+tr("common.restore_extra_feature_access")+"</button></section>"):'')
 }
-function gamesPage(){return ("<button class=\"simple-link back-link\" data-nav=\"extras\">"+tr("common.extras")+"</button><h1>"+tr("common.games_quests")+"</h1>")+dailyHub()+("<div class=\"step-tool-list\"><button class=\"secondary\" data-action=\"plot-twist\">"+tr("common.plot_twist_game")+"</button><button class=\"secondary\" data-action=\"memory-play\">"+tr("common.quick_match")+"</button><button class=\"secondary\" data-action=\"party\">"+tr("common.pass_the_phone")+"</button><button class=\"secondary\" data-nav=\"growth\">"+tr("common.more_real_life_quests")+"</button></div>")+clockCard()}
+function gamesPage(){return ("<button class=\"simple-link back-link\" data-nav=\"extras\">"+tr("common.extras")+"</button><h1>"+tr("common.games_quests")+"</h1>")+dailyHub()+("<div class=\"step-tool-list\"><button class=\"secondary\" data-action=\"plot-twist\">"+tr("common.plot_twist_game")+"</button><button class=\"secondary\" data-action=\"memory-play\">"+tr("common.quick_match")+"</button><button class=\"secondary\" data-action=\"party\">"+tr("common.pass_the_phone")+"</button><button class=\"secondary\" data-nav=\"today\">"+tr("common.more_real_life_quests")+"</button></div>")+clockCard()}
 function openFeature(f){if(!featureEnabled(f))return;if(['habits','goals','money','mood'].includes(f)){lifeSelect(f==='mood'?'checkin':f);setTab('plan');return}if(f==='games'){setTab('games');return}if(f==='map'){document.querySelector('[data-open-map]')?.click();return}if(f==='battles'){document.querySelector('[data-open-live-squad]')?.click();return}if(f==='clan_preview'){document.querySelector('[data-open-team=clan]')?.click();return}if(featureRoutes[f])setTab(featureRoutes[f])}
 const seenHints=new Set();let hintRoute='',hintVisible=false;
 function clearCopyHints(){seenHints.clear();hintRoute="";hintVisible=false;for(const k of ["today","progress","guild","me"])try{localStorage.removeItem("lifearc.copyHint.v1."+k)}catch{}}
@@ -177,7 +196,7 @@ function render(){
  if(sharedAdventure&&!adventureOpened&&!sharedHome){adventureOpened=true;setTimeout(()=>setTab('adventure'),50)}
  if(sharedGame&&!sharedOpened&&!sharedAdventure&&!sharedHome){sharedOpened=true;setTimeout(()=>startGame(sharedGame),100)}
  const era=ERAS.find(x=>x.id===identity().era)||ERAS[0];
- const contents={today:()=>arcToday(identity().name,avatar()),progress:progressPageHub,history:arcHistoryPage,settings:settingsPage,extras:extrasPage,games:gamesPage,legacy:localGuild,calendar:calendarPage,plan:progressPageHub,community:communityPage,growth,hero,guild:arcCircle,season,profile,wins:()=>progressPage(),adventure:adventurePage,home:arcHome,'shared-home':homePage,me:()=>arcMe(identity().name,avatar(),era),world:()=>worldPage(state.completions)}[tab]();
+ const contents={today:todayHome,progress:progressPageHub,history:arcHistoryPage,settings:settingsPage,extras:extrasPage,games:gamesPage,legacy:localGuild,calendar:calendarPage,plan:progressPageHub,community:communityPage,growth,hero,guild:arcCircle,season,profile,wins:()=>progressPage(),adventure:adventurePage,home:arcHome,'shared-home':homePage,me:()=>arcMe(identity().name,avatar(),era),world:()=>worldPage(state.completions)}[tab]();
  app.innerHTML='<div class="shell"><aside class="side">'+brand()+navHTML('nav')+("<div class=\"sidefoot\">"+tr("common.lifearc_2_4_playtest")+"<br>"+tr("common.your_life_your_era_2")+"</div></aside><main class=\"main\"><header class=\"topbar\"><div class=\"mobilebrand\">")+brand()+'</div><span class="topdate" '+(tab==='today'?'style="visibility:hidden"':'')+'>'+new Intl.DateTimeFormat('en-IN',{weekday:'long',month:'long',day:'numeric',...(serverMode?{timeZone:'Asia/Kolkata'}:{})}).format(new Date())+'</span><div class="top-actions">'+("<button class=\"iconbtn\" type=\"button\" data-open-map hidden aria-label=\""+tr("common.open_live_map")+"\">"+tr("common.map")+"</button><button class=\"iconbtn step-settings-icon\" data-nav=\"settings\" aria-label=\""+tr("common.settings_2")+"\" title=\""+tr("common.settings_2")+"\">⚙</button><button data-open-live-squad hidden aria-label=\""+tr("common.open_squad_battle")+"\"></button><button data-open-team=\"clan\" hidden aria-label=\""+tr("common.open_clan_preview")+"\"></button></div></header>")+firstUseHint(tab)+contents+'</main>'+navHTML('bottom')+'</div>';applyFeatures(app);if(tab==='guild'||tab==='wins')arcPaint();if(tab==='settings')refreshAdminLink();trackCurrentTab();
 }
 function show(title,body){closeModal();modal.innerHTML=("<div class=\"dialoghead\"><div><div class=\"eyebrow\">"+tr("common.lifearc")+"</div><h2>")+e(title)+("</h2></div><button class=\"iconbtn\" data-close aria-label=\""+tr("common.close")+"\">×</button></div><div class=\"stack\">")+body+'</div>';modal.showModal()}
@@ -278,7 +297,7 @@ function applyServer(data){
  state=safeState(data.state);selected=state.profile.avatar;selectedPresentation=presentationOf(state.profile.characterPresentation);
  if(user)user={...user,name:state.profile.name};
 }
-function clearSession(){clearInstants();storySession=null;lifeSelect('week');stateRevision++;guildRevision++;user=null;state=freshState();selected=state.profile.avatar;selectedPresentation=presentationOf(state.profile.characterPresentation);serverDay=null;remoteGuild=null;guildLoaded=false;guildError='';tab='progress';authMode='login';clearInterval(guildRefreshTimer);guildRefreshTimer=null;closeModal();render()}
+function clearSession(){clearInstants();storySession=null;lifeSelect('week');stateRevision++;guildRevision++;user=null;state=freshState();selected=state.profile.avatar;selectedPresentation=presentationOf(state.profile.characterPresentation);serverDay=null;remoteGuild=null;guildLoaded=false;guildError='';tab='today';authMode='login';clearInterval(guildRefreshTimer);guildRefreshTimer=null;closeModal();render()}
 function failure(err){if(err?.status===401&&serverMode&&user){clearSession();toast(tr("common.your_session_ended_sign_in_again"))}else toast(err?.message||tr("errors.common_network_unavailable_try_again"))}
 async function runRemote(fn,source){
  if(busy)return;busy=true;
@@ -315,7 +334,16 @@ async function boot(){
  booting=true;bootError='';render();
  // Explicit local-only builds never contact a platform's unrelated /api routes.
  if(document.documentElement.dataset.lifearcMode==='local'){
-  serverMode=false;booting=false;render();return;
+  serverMode=false;
+  if(googlePilot){
+   const snapshot=await refreshArc();
+   if(!snapshot?.signedIn){bootError=tr('googleAuth.unavailable');}
+   else if(snapshot.profile){nameNeedsReview=!!(state.profile.consent&&state.profile.name&&state.profile.name!==snapshot.profile.alias);adoptAccountProfile();}
+   else if(!snapshot.banned&&!snapshot.deleting){
+    state.profile=freshState().profile;selected=state.profile.avatar;selectedPresentation='female';
+   }else{state.profile={...freshState().profile,consent:true};}
+  }
+  booting=false;render();return;
  }
  let known=false;try{known=localStorage.getItem(MODE_KEY)==='yes'}catch{}
  try{
@@ -356,7 +384,7 @@ case 'memory-flip':{const i=Number(id);if(!memory||!Number.isInteger(i)||i<0||i>
 case 'setup-back':onboardingInterests=[...document.querySelectorAll('#setup-goals input[name="interest"]:checked')].map(x=>x.value);onboardingStep=1;render();break;
 case 'streak-info':show(tr("common.active_day_streak"),("<p>"+tr("common.one_quest_on_a_day_counts_toward")+"</p><button class=\"primary\" data-close>"+tr("common.got_it")+"</button>"));break;
 case 'world-aura':if(equipAura(Number(id),state.completions)){render();toast(Number(id)?tr("common.aura_equipped"):tr("common.aura_removed"))}break;
-case 'retry-boot':boot();analyticsVisit();refreshArc().then(refreshLifeSummary);break;
+case 'retry-boot':bootAndRefresh();analyticsVisit();break;
 case 'auth-toggle':authMode=authMode==='login'?'register':'login';render();break;
 case 'charter':show(tr("common.player_charter"),charter()+("<button class=\"primary\" data-close>"+tr("common.understood")+"</button>"));break;
 case 'collection':if(!serverMode)show(tr("common.my_collection"),collectionBody());break;
@@ -409,19 +437,20 @@ document.addEventListener('submit',async ev=>{const form=ev.target;ev.preventDef
   busy=true;if(submit)submit.disabled=true;
   try{await refreshArc();if(!arcSignedIn())throw Error(tr("googleAuth.failed"));
    if(!arcProfile())await arcSaveProfile({alias:name,model:selectedPresentation,fit:selected,era:play().era,reminder:''});
+   if(!arcProfile())throw Error(tr('googleAuth.failed'));
    if(['health','mix'].includes(focus)&&form.querySelector('.step-starter')?.open)await lifeFirstHabit(String(data.get("firstHabit")||'none'),true);
   }catch(ex){toast(ex.message);return}finally{busy=false;if(submit)submit.disabled=false}
  }
- analyticsSetConsent(data.has('analytics'));state.profile={name,avatar:selected,characterPresentation:selectedPresentation,consent:true,interests:[]};if(document.documentElement.dataset.lifearcAuth!=='google'&&['health','mix'].includes(focus)&&form.querySelector('.step-starter')?.open)lifeFirstHabit(String(data.get("firstHabit")||'none'));save();lifeSelect('week');tab='progress';render();refreshArc();window.scrollTo(0,0);return}
+ analyticsSetConsent(data.has('analytics'));state.profile=googlePilot?accountProfile({interests:[]},arcProfile(),true):{name,avatar:selected,characterPresentation:selectedPresentation,consent:true,interests:[]};if(document.documentElement.dataset.lifearcAuth!=='google'&&['health','mix'].includes(focus)&&form.querySelector('.step-starter')?.open)lifeFirstHabit(String(data.get("firstHabit")||'none'));save();lifeSelect('week');tab='today';render();refreshArc();window.scrollTo(0,0);return}
  if(form.id==='focus-settings'){if(chooseFocus(String(data.get('focus')))){lifeSelect(experiencePreferred());render();toast(tr("common.focus_saved_your_existing_tools_stay_available"))}return}
  if(form.id==='setup-name'&&!serverMode){onboardingName=String(data.get('name')||'').trim();if(!onboardingName)return;onboardingStep=2;render();window.scrollTo(0,0);return}
  if(form.id==='setup-goals'&&!serverMode){if(!data.has('adult')||!data.has('consent')||!onboardingName)return;state.profile={name:onboardingName,avatar:selected,characterPresentation:selectedPresentation,consent:true,interests:cleanInterests(data.getAll('interest'))};save();onboardingStep=1;onboardingName='';onboardingInterests=[];render();window.scrollTo(0,0);return}
  if(form.id==='onboard'){
   const name=String(data.get('name')||'').trim();
-  if(serverMode){if(authMode==='register'&&!name){toast(tr("onboarding.choose_a_player_name"));return;}await runRemote(async()=>{const fields={email:String(data.get('email')||'').trim(),password:String(data.get('password')||'')};const path=authMode==='login'?'login':'register';if(path==='register')Object.assign(fields,{name,avatar:selected,adult:data.has('adult')});const result=await api('/api/auth/'+path,fields);applyServer(result);tab='progress';render();toast(path==='login'?tr("common.welcome_back_2"):tr("onboarding.welcome_to_lifearc"))},submit)}
+  if(serverMode){if(authMode==='register'&&!name){toast(tr("onboarding.choose_a_player_name"));return;}await runRemote(async()=>{const fields={email:String(data.get('email')||'').trim(),password:String(data.get('password')||'')};const path=authMode==='login'?'login':'register';if(path==='register')Object.assign(fields,{name,avatar:selected,adult:data.has('adult')});const result=await api('/api/auth/'+path,fields);applyServer(result);tab='today';render();toast(path==='login'?tr("common.welcome_back_2"):tr("onboarding.welcome_to_lifearc"))},submit)}
   else{if(!name){toast(tr("onboarding.choose_a_player_name"));return}state.profile={name,avatar:selected,characterPresentation:selectedPresentation,consent:true};save();render();toast(tr("onboarding.welcome_to_lifearc"))}
  }
- if(form.id==='profile'){const name=String(data.get('name')||'').trim();if(!name)return;const reminder=String(data.get('reminder')||'');if(serverMode){await runRemote(async()=>{await progress('profile',{name,avatar:selected,reminder});render();toast(tr("common.preferences_saved"))},submit)}else if(arcSignedIn()){submit.disabled=true;try{await syncLook({alias:name,fit:selected,model:selectedPresentation,reminder});state.profile.interests=cleanInterests(data.getAll('interest'));save();render();toast(tr("common.account_preferences_synced"))}catch(ex){toast(ex.message);submit.disabled=false}}else{state.profile.name=name;state.profile.avatar=selected;state.profile.characterPresentation=selectedPresentation;state.profile.interests=cleanInterests(data.getAll('interest'));state.reminder=reminder;save();render();toast(tr("common.preferences_saved"))}}
+ if(form.id==='profile'){const name=String(data.get('name')||'').trim();if(!name)return;const reminder=String(data.get('reminder')||'');if(serverMode){await runRemote(async()=>{await progress('profile',{name,avatar:selected,reminder});render();toast(tr("common.preferences_saved"))},submit)}else if(arcSignedIn()){submit.disabled=true;try{await syncLook({alias:name,fit:selected,model:selectedPresentation,reminder});if(googlePilot){nameNeedsReview=false;adoptAccountProfile()}state.profile.interests=cleanInterests(data.getAll('interest'));save();render();toast(tr("common.account_preferences_synced"))}catch(ex){toast(ex.message);submit.disabled=false}}else{state.profile.name=name;state.profile.avatar=selected;state.profile.characterPresentation=selectedPresentation;state.profile.interests=cleanInterests(data.getAll('interest'));state.reminder=reminder;save();render();toast(tr("common.preferences_saved"))}}
  if(form.id==='guild-form'){const name=String(data.get('name')||'').trim(),goal=String(data.get('goal')||'').trim();if(!name||!goal)return;if(serverMode){await runRemote(()=>guildAction('create',{name,goal}),submit)}else{state.guild={name,goal};save();closeModal();render();toast(tr("common.guild_draft_saved"))}}
  if(form.id==='join-form'&&serverMode){const code=String(data.get('code')||'').trim();if(code)await runRemote(()=>guildAction('join',{code}),submit)}
  if(form.id==='post-form'){const text=String(data.get('text')||'').trim();if(!text)return;if(serverMode){await runRemote(()=>guildAction('post',{text}),submit)}else{state.posts.push({id:crypto.randomUUID?.()||Date.now().toString(),day:date(),text});save();closeModal();render();toast(tr("common.milestone_saved_locally"))}}
@@ -448,13 +477,18 @@ configureAssistant(async draft=>{
  lifeSelect(feature==='mood'?'checkin':feature);setTab('plan');
  if(!await lifeAssistantDraft(draft))toast(tr('assistant.reviewUnavailable'));
 });
-mountDesign();boot();refreshArc().then(refreshLifeSummary);
+async function bootAndRefresh(){await boot();if(!googlePilot)await refreshArc();if(!bootError)refreshLifeSummary()}
+mountDesign();bootAndRefresh();
+if(googlePilot){
+ window.addEventListener('pageshow',ev=>{if(ev.persisted)location.reload()});
+ window.addEventListener('storage',ev=>{if(ev.key==='lifearc.cloudflare.account'&&ev.newValue!==document.querySelector('meta[name="lifearc-account"]')?.content)location.reload()});
+}
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
 
 document.addEventListener('daily-hub-change',()=>{if(!booting&&!bootError&&state.profile.consent)render()});
 
 if(new URLSearchParams(location.search).get('progress')==='1'){setTimeout(()=>{if(state.profile.consent)arcExplore()},800)}
-document.addEventListener('arc2-change',()=>{if(!booting&&!bootError&&state.profile.consent&&(['today','guild','home','me','hero','season','calendar','history','settings','extras'].includes(tab)||(['progress','plan'].includes(tab)&&lifeSection()==='week')))render()});
+document.addEventListener('arc2-change',()=>{if(!booting&&!bootError&&googlePilot&&arcProfile())adoptAccountProfile();if(!booting&&!bootError&&state.profile.consent&&(['today','growth','guild','home','me','hero','season','calendar','history','settings','extras'].includes(tab)||(['progress','plan'].includes(tab)&&lifeSection()==='week')))render()});
 document.addEventListener('life-toast',ev=>toast(ev.detail));
 document.addEventListener('arc-calendar-change',()=>{if(!booting&&!bootError&&state.profile.consent&&(['calendar','today'].includes(tab)||(['progress','plan'].includes(tab)&&lifeSection()==='week')))render()});
 document.addEventListener('arc2-nav',ev=>setTab(ev.detail));

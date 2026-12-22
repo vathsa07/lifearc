@@ -170,3 +170,22 @@ test('deleting a Google pilot account removes all sessions and private finance r
  assert.equal(h.env.DB.db.prepare('SELECT count(*) AS n FROM google_auth_users').get().n,0);
  assert.equal(h.env.DB.db.prepare('SELECT count(*) AS n FROM google_auth_sessions').get().n,0);
 });
+
+test('two Google identities have separate account nicknames and document-bound opaque keys',async()=>{
+ const {accountPageMatches,accountProfile}=await import('../web/account-profile.js');
+ const h=harness(),a=(await h.login('alice')).session,b=(await h.login('bob')).session;
+ const profile=(alias,model)=>({alias,model,fit:'iris',era:'main',reminder:''});
+ for(const [cookie,alias,model] of [[a,'Alice','male'],[b,'Bob','female']]){
+  const response=await h.req('/api/arc/profile',{cookie,body:profile(alias,model)});
+  assert.equal(response.status,200,await response.clone().text());
+ }
+ const [first,second]=await Promise.all([h.req('/api/arc',{cookie:a}).then(x=>x.json()),h.req('/api/arc',{cookie:b}).then(x=>x.json())]);
+ const html=await (await h.req('/',{cookie:b})).text(),uid=html.match(/name="lifearc-account" content="([^"]+)"/)?.[1];
+ assert.ok(uid);
+ assert.equal(await accountPageMatches(uid,second.account),true);
+ assert.equal(await accountPageMatches(uid,first.account),false);
+ assert.equal(accountProfile({name:'Alice',avatar:'ember',consent:true},second.profile,true).name,'Bob');
+ assert.equal(accountProfile({name:'Alice'},second.profile,true).characterPresentation,'female');
+ assert.equal(accountProfile({name:'Alice'},null,true).name,'');
+ assert.equal(accountProfile({name:'Alice'},null,false).name,'Alice');
+});

@@ -39,3 +39,21 @@ export function neighbors(i){return [i-5,i+5,i%5?i-1:-1,i%5!==4?i+1:-1].filter(v
 export function metroStep(p,current,tickets,next){if(!neighbors(current).includes(next)||p.walls.includes(next))return null;const collected=tickets|(next===p.stops[0]?1:0)|(next===p.stops[1]?2:0);return {current:next,tickets:collected,won:next===p.end&&collected===3}}
 export function metroShortest(p){const q=[[p.start,0,0]],seen=new Set([p.start+':0']);for(let i=0;i<q.length;i++){const [at,t,d]=q[i];for(const n of neighbors(at)){const x=metroStep(p,at,t,n);if(!x)continue;if(x.won)return d+1;const k=x.current+':'+x.tickets;if(!seen.has(k)){seen.add(k);q.push([x.current,x.tickets,d+1])}}}return -1}
 export function metroPuzzle(day){const r=rng(dayNumber(day)*101+71);for(let i=0;i<100;i++){const list=shuffled(Array.from({length:25},(_,j)=>j),r),p={start:list[0],end:list[1],stops:list.slice(2,4),walls:list.slice(4,9)};const best=metroShortest(p);if(best>=8&&best<=20)return {...p,best}}const p={start:0,end:24,stops:[4,20],walls:[7,12,17,18]};return {...p,best:metroShortest(p)}}
+
+// Route state is independent from the UI, so undo and replay are deterministic.
+export const metroInitial=p=>({current:p.start,tickets:0,moves:0,path:[p.start],won:false});
+export function metroAdvance(p,state,next){
+ if(state.won||!Number.isInteger(next))return null;
+ const move=metroStep(p,state.current,state.tickets,next);if(!move)return null;
+ return {...move,moves:state.moves+1,path:[...state.path,next]};
+}
+export function metroUndo(p,state){
+ if(!state.moves)return state;
+ return state.path.slice(1,-1).reduce((route,next)=>metroAdvance(p,route,next)||route,metroInitial(p));
+}
+export function metroTiles(p,state){
+ return Array.from({length:25},(_,i)=>{
+  const blocked=p.walls.includes(i),current=state.current===i,ticket=p.stops.indexOf(i),uncollected=ticket>=0&&!(state.tickets&(1<<ticket));
+  return {i,blocked,current,uncollected,collected:ticket>=0&&!uncollected,station:i===p.end,visited:state.path.includes(i),near:!state.won&&!blocked&&neighbors(state.current).includes(i)};
+ });
+}

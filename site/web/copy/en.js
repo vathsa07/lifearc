@@ -95,6 +95,8 @@ export default {
     "reviewUnavailable": "Could not open your update. Open Progress and try again."
   },
   "pilotFeedback": {
+    "checkAccountName": "Check that your saved account name is correct.",
+    "editAccountName": "Edit name",
     "week": "Week",
     "weekHeading": "This week",
     "markedCount": "{count} of 7 days marked",
@@ -140,6 +142,27 @@ export default {
       {"prompt":"The market owner offers to trade your memory for a small object.","choices":["A notebook","A music box","A photo frame"],"results":["The notebook has a blank page waiting for your own memory.","The music box plays a tune that reminds you of someone kind.","The frame reveals a place where new memories can be made."],"lastPrompt":"You may keep the object or pass it to someone else.","lastChoices":["Keep it","Give it to a friend","Return it for another visitor"],"end":["You take it home and begin making a new memory.","Your friend smiles at the unexpected gift. The memory becomes yours together.","The object waits for another traveller. You leave the market content."]},
       {"prompt":"Your tiny planet attracts its first visitors. They ask how they can help.","choices":["Invite them to build","Ask what they need","Explore together"],"results":["They add a little workshop to the place you created.","You learn they want a quiet space where everyone is welcome.","Together you discover a small river beside your new neighbourhood."],"lastPrompt":"There is room for one finishing touch on the planet.","lastChoices":["A place to rest","A community library","A welcome sign"],"end":["Everyone finds a quiet spot to watch the planet’s sunset. Your home is complete.","The library fills with stories from visitors. Your planet has a new purpose.","Newcomers see the sign and know they belong. Your little planet comes alive."]}
     ]
+  },
+  "metro": {
+    "instructions": "Collect both tickets, then reach the station. Tap a highlighted neighbouring tile.",
+    "tickets": "{count}/2 tickets",
+    "moves": "{count} moves",
+    "shortest": "Shortest route: {count} moves",
+    "board": "Metro puzzle board",
+    "tile": "Row {row}, column {col}: {kind}",
+    "player": "You",
+    "wall": "Blocked",
+    "ticket": "Ticket",
+    "station": "Station",
+    "collected": "Collected ticket",
+    "visited": "Visited",
+    "empty": "Open tile",
+    "undo": "Undo move",
+    "needTickets": "Collect both tickets before finishing at the station.",
+    "optimal": "You found the shortest route.",
+    "routeComplete": "Both tickets collected. The shortest route is {best} moves.",
+    "playAgain": "Play again",
+    "practiceSaved": "Practice complete. Your saved daily score is unchanged."
   },
   "googleAuth": {
     "title": "Welcome to LifeArc",
