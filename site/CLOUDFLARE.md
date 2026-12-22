@@ -1,0 +1,108 @@
+# LifeArc independent Cloudflare pilot
+
+This is a separate pilot, not a migration of the ChatGPT-hosted playtest. The
+old host, existing accounts, photos and all previous migrations stay untouched.
+Use a new D1 database, a new R2 bucket (if enabled), and a separate Google OAuth
+client. Do not copy data or credentials from the existing host.
+
+## Free-first setup
+
+- Select Cloudflare Workers Free. Static assets are served separately; the
+  Worker handles authentication and the existing APIs. Use the provided
+  workers.dev address; a paid domain is unnecessary.
+- Use D1 Free within its quotas. The pilot defaults to 100 accounts, not a
+  guarantee that usage cannot exceed free quotas.
+- R2 is optional for setup but necessary for photo uploads. Activating R2
+  requires accepting its subscription/billing terms. Do not activate it without
+  the account owner's approval. With no PHOTOS binding, photo endpoints fail
+  closed and other features remain available. Manual photo approval is retained.
+- Google uses OpenID Connect (openid email only). No paid SMS, bank, UPI, or
+  external tracking is introduced. Choose an external Google OAuth audience and
+  add pilot test users according to Google's current consent-screen rules.
+- Do not enable a paid Workers plan or an R2 paid usage commitment by default.
+  Monitor Cloudflare quota and usage dashboards before inviting more users.
+
+## Deployment from the repository
+
+The app is under `site/`. Run these commands there on Node 22+ with the current
+Wrangler CLI (available via npx). No runtime packages are added.
+
+1. Create a Cloudflare account and verify it. Log in using
+   `npx wrangler login`. Set up a free workers.dev subdomain.
+2. Create a **new** database:
+   `npx wrangler d1 create lifearc-pilot-db`. Copy the generated database UUID.
+3. If the owner approves R2's billing terms, create a new photo bucket:
+   `npx wrangler r2 bucket create lifearc-pilot-photos`.
+4. Generate the local, ignored configuration:
+
+   ```sh
+   npm run configure:cloudflare -- https://lifearc-pilot.YOUR-SUBDOMAIN.workers.dev YOUR-D1-UUID
+   # If R2 is enabled and approved, add lifearc-pilot-photos as the final argument.
+   ```
+
+   Review `wrangler.jsonc`: it references the new DB only, separates public
+   assets from protected app/admin HTML, and limits signup to 100 accounts.
+   The new Worker is named `lifearc-pilot`.
+5. In Google Cloud Console, create an OAuth **Web application** client. Set the
+   exact authorized redirect URI to the URL printed by the previous command
+   (ending in `/auth/google/callback`). The consent screen must show LifeArc,
+   support email, and the correct test audience. Do not send the client secret
+   in chat or check it into Git. Use secret entry:
+
+   ```sh
+   npx wrangler secret put GOOGLE_CLIENT_ID
+   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   # Owner's verified Gmail address for moderation/admin, only if approved:
+   npx wrangler secret put PROGRESS_MODERATOR_EMAIL
+   npx wrangler secret put ANALYTICS_ADMIN_EMAIL
+   ```
+
+6. Apply the original migrations unchanged plus additive auth migration 0012,
+   and deploy:
+
+   ```sh
+   npm test
+   npm run build:cloudflare
+   npx wrangler d1 migrations apply DB --remote
+   npx wrangler deploy
+   ```
+
+   If Wrangler prompts to create resources or enable paid products, decline
+   and review the account configuration first.
+
+## Smoke test before giving anyone the link
+
+- Open the workers.dev URL in a fresh browser. Accept the age check and use
+  Google sign-in. The callback must be HTTPS and match the configured origin.
+- Create a profile and a first habit. Create an expense and confirm the amount
+  persists after reload. Use a second Google account to check that its finance
+  and private progress are empty; verify the first account can recover its data.
+- Create a crew invite, open it with a second account, and confirm existing
+  crew rules still work. Open the admin funnel only with the selected Gmail.
+- If R2 is enabled, upload a photo and confirm it stays invisible pending manual
+  approval. Test report/block/mute. Verify exports and deletion on a test account.
+- Sign out from Settings and confirm the device no longer exposes account data.
+  Sign out is POST-only, with local storage cleared on sign-out/account changes.
+- Fresh navigation needs internet for account verification; static app files can
+  still be cached, but authenticated HTML is deliberately not cached.
+
+## Security and maintenance
+
+The legacy API trusts identity headers only when the independent wrapper strips
+inbound headers and reconstructs them from an authenticated session. Do not
+deploy the legacy bundle directly to the public Internet. Google ID tokens are
+verified by RSA signature, issuer, audience, nonce, lifetime and verified email;
+the stable Google subject (hashed) is the account ID. OAuth attempts use
+one-time state, PKCE and a ten-minute expiry. Sessions are randomly generated,
+hashed in D1, stored in secure HttpOnly cookies for up to 30 days, revoked on
+sign-out and fully removed on account deletion. Google tokens are not persisted.
+Email-based moderation and admin are limited to verified Gmail addresses in
+this pilot; never grant those privileges via public client input.
+The server age check is self-attestation, not identity proof. The old host has
+its own identity boundary and should not use this wrapper.
+
+The Google provider and real Cloudflare deployment must be verified live
+after account setup. Automated tests use a local D1-compatible SQLite mock and
+locally signed test tokens; these cannot establish real OAuth provider consent
+or Cloudflare quota/CPU performance. Monitor logs without capturing token,
+session-cookie or finance payloads.

@@ -1,0 +1,8 @@
+cloudflare-build/
+wrangler.jsonc
+.wrangler/
+node_modules/
+.dev.vars
+.dev.vars.*
+.env
+.env.*

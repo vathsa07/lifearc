@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync} from 'node:fs';
+import app from '../dist/server/index.js';
+import {makeCloudflareWorker,safeReturn} from '../cloudflare/auth.js';
+class D1 {
+ constructor(){this.db=new DatabaseSync(':memory:');this.db.exec('PRAGMA foreign_keys=ON');for(const f of readdirSync('drizzle').filter(x=>x.endsWith('.sql')).sort())this.db.exec(readFileSync('drizzle/'+f,'utf8'))}
+ prepare(q){const db=this.db;return {bind(...a){return {async first(){return db.prepare(q).get(...a)||null},async all(){return {results:db.prepare(q).all(...a)}},async run(){return {meta:db.prepare(q).run(...a)}}}}}}
+ async batch(stmts){this.db.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());this.db.exec('COMMIT');return out}catch(e){this.db.exec('ROLLBACK');throw e}}
+}
+const origin='https://lifearc.test',id='test-client',sec='test-secret';
+const now=Date.now();
+const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+const jwk={...await crypto.subtle.exportKey('jwk',keys.publicKey),kid:'pilot-test',alg:'RS256'};
+const b64=v=>Buffer.from(v).toString('base64url');
+async function token(c){const base=b64(JSON.stringify({alg:'RS256',kid:jwk.kid}))+'.'+b64(JSON.stringify(c));const signature=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(base));return base+'.'+b64(signature)}
+const cookie=(r,name)=>r.headers.getSetCookie().find(x=>x.startsWith(name+'='))?.split(';')[0];
+function harness(capacity=100){
+ let time=now,claim=null,exchanges=0;
+ const env={DB:new D1(),APP_ORIGIN:origin,GOOGLE_CLIENT_ID:id,GOOGLE_CLIENT_SECRET:sec,PILOT_MAX_USERS:String(capacity),ANALYTICS_ADMIN_EMAIL:'owner@gmail.com'};
+ const fetcher=async(url,options)=>{
+  if(url.includes('/certs'))return Response.json({keys:[jwk]});
+  exchanges++;assert.equal(options.body.get('client_secret'),sec);assert.ok(options.body.get('code_verifier'));assert.equal(options.body.get('redirect_uri'),origin+'/auth/google/callback');
+  return Response.json({id_token:await token(claim)});
+ };
+ const worker=makeCloudflareWorker(app,{fetcher,clock:()=>time});
+ const req=(path,{cookie='',body,form,headers={},method=body||form?'POST':'GET'}={})=>worker.fetch(new Request(origin+path,{method,headers:{...(body?{'Content-Type':'application/json',Origin:origin}:form?{'Content-Type':'application/x-www-form-urlencoded',Origin:origin}:{}),...(cookie?{Cookie:cookie}:{}),...headers},body:body?JSON.stringify(body):form?new URLSearchParams(form).toString():undefined}),env);
+ async function begin(sub='a',extra={}){
+  const start=await req('/auth/google',{form:{adult:'yes',return_to:'/'}});
+  assert.equal(start.status,303);
+  const location=new URL(start.headers.get('location'));assert.equal(location.origin,'https://accounts.google.com');assert.equal(location.searchParams.get('code_challenge_method'),'S256');
+  const state=location.searchParams.get('state');claim={iss:'https://accounts.google.com',sub,email:sub+'@gmail.com',email_verified:true,aud:id,nonce:location.searchParams.get('nonce'),iat:Math.floor(time/1000),exp:Math.floor(time/1000)+300,...extra};
+  return {path:'/auth/google/callback?code=test-code&state='+state,opts:{cookie:cookie(start,'__Host-lifearc_oauth')}};
+ }
+ async function login(sub,extra){const x=await begin(sub,extra),r=await req(x.path,x.opts);return {r,session:cookie(r,'__Host-lifearc_session'),attempt:x}}
+ return {req,begin,login,env,advance:ms=>time+=ms,exchanges:()=>exchanges}
+}
+test('independent login age gate, same-origin requests, and spoofed identity fail closed',async()=>{
+ const h=harness(),spoof={'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@gmail.com'};
+ assert.equal((await h.req('/')).status,200);assert.match(await (await h.req('/')).text(),/Continue with Google/);
+ assert.equal((await h.req('/auth/google',{form:{adult:'no'}})).status,400);
+ assert.equal((await h.req('/auth/google',{form:{adult:'yes'},headers:{Origin:'https://evil.test'}})).status,403);
+ assert.equal((await h.req('/admin/funnel',{headers:spoof})).status,403);
+ assert.equal((await (await h.req('/api/life/money',{headers:spoof})).json()).signedIn,false);
+ assert.equal(safeReturn('//evil.test',origin),'/');assert.equal(safeReturn('/\\evil.test',origin),'/');assert.equal(safeReturn('/?crew=abc',origin),'/?crew=abc');
+});
+test('Google callback verifies signature, nonce, audience and email; state is one-time',async()=>{
+ const h=harness();
+ for(const bad of [{aud:'other'},{nonce:'wrong'},{email_verified:false},{iss:'evil'},{exp:0}]){
+  const x=await h.login('a',bad);assert.equal(x.r.status,400);assert.equal(x.session,undefined)
+ }
+ const attempt=await h.begin('a');assert.equal((await h.req(attempt.path,{cookie:''})).status,400);
+ const r=await h.req(attempt.path,attempt.opts);assert.equal(r.status,303);
+ assert.match(r.headers.getSetCookie().join(';'),/Secure; HttpOnly; SameSite=Lax/);
+ assert.equal((await h.req(attempt.path,attempt.opts)).status,400);
+ const session=cookie(r,'__Host-lifearc_session');
+ assert.equal((await (await h.req('/api/arc',{cookie:session})).json()).signedIn,true);
+ assert.match(await (await h.req('/',{cookie:session})).text(),/lifearc-account/);
+});
+test('Google identities are isolated, admin protected, sign-out revokes session and cap is enforced',async()=>{
+ const h=harness(2);
+ const a=(await h.login('owner')).session,b=(await h.login('other')).session;
+ assert.ok(a&&b);assert.notEqual(a,b);
+ assert.equal((await h.req('/admin/funnel',{cookie:a})).status,200);
+ assert.equal((await h.req('/admin/funnel',{cookie:b,headers:{'oai-authenticated-user-email':'owner@gmail.com'}})).status,403);
+ const money=await h.req('/api/life/money/transaction-add',{cookie:a,body:{revision:0,type:'expense',amount:'12.50',category:'Food',day:new Date().toISOString().slice(0,10),note:'Private'}});
+ assert.equal(money.status,200,await money.clone().text());
+ assert.equal((await (await h.req('/api/life/money',{cookie:b})).json()).doc.transactions.length,0);
+ assert.equal((await h.login('third')).r.status,403);
+ assert.equal((await h.req('/auth/signout',{cookie:a})).status,200);
+ assert.equal((await (await h.req('/api/arc',{cookie:a})).json()).signedIn,true);
+ assert.equal((await h.req('/auth/signout',{cookie:a,method:'POST',headers:{Origin:'https://evil.test'}})).status,403);
+ assert.equal((await h.req('/auth/signout',{cookie:a,method:'POST',headers:{Origin:origin}})).status,200);
+ assert.equal((await (await h.req('/api/arc',{cookie:a})).json()).signedIn,false);
+ h.advance(31*86400000);assert.equal((await (await h.req('/api/arc',{cookie:b})).json()).signedIn,false);
+});
+test('deleting a Google pilot account removes all sessions and private finance records',async()=>{
+ const h=harness(),a=(await h.login('owner')).session,b=(await h.login('owner')).session;
+ const del=await h.req('/api/account/delete',{cookie:a,body:{confirm:'DELETE'}});
+ assert.equal(del.status,200,await del.clone().text());assert.equal((await del.json()).deleted,true);
+ assert.equal((await (await h.req('/api/arc',{cookie:b})).json()).signedIn,false);
+ assert.equal(h.env.DB.db.prepare('SELECT count(*) AS n FROM google_auth_users').get().n,0);
+ assert.equal(h.env.DB.db.prepare('SELECT count(*) AS n FROM google_auth_sessions').get().n,0);
+});

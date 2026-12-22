@@ -17,8 +17,9 @@ const opt=(value,label,selected=false)=>'<option value="'+esc(value)+'" '+(selec
 const catOptions=()=>LIFE_CATEGORIES.map(x=>opt(x,C.category[x])).join('');
 const moneyLabel=month=>new Intl.DateTimeFormat('en-IN',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(month+'-01T00:00:00Z'));
 export function lifeOnboardField(){return ("<label class=\"field life-first\">"+tr("progress.your_first_habit")+"<select name=\"firstHabit\">")+C.firstHabits.map(([n,c],i)=>opt(String(i),n)).join('')+opt('none',tr("progress.choose_later"))+'</select></label>'}
-export function lifeFirstHabit(index){
+export function lifeFirstHabit(index,account=false){
  const selected=C.firstHabits[Number(index)];if(index==='none'||!selected)return;
+ if(account)return (async()=>{const r=await api('plan');if(!r.signedIn)throw Error(tr("googleAuth.failed"));if(!r.doc.habits.length)await api('plan','habit-add',{name:selected[0],category:selected[1],frequency:'daily',revision:r.revision})})();
  const d=readGuest('plan');if(d.habits.length)return;try{storeGuest('plan',lifePlanChange(d,'habit-add',{name:selected[0],category:selected[1],frequency:'daily'},today()))}catch{}
 }
 export function lifeEntry(){const d=states.plan?.doc,visible=mode==='account'||mode==='device',h=visible&&d?.habits?.length?d.habits:null,done=h?h.filter(x=>x.marks.includes(today())).length:0;return '<button class="life-entry" data-life-entry data-nav="plan"><span class="life-entry-icon" aria-hidden="true">✓</span><span><strong>'+(h?tr("progress.my_progress")+done+'/'+h.length+tr("progress.habits"):tr("progress.my_progress_2"))+'</strong><small>'+(h?esc(h.find(x=>!x.marks.includes(today()))?.name||tr("progress.all_habits_checked_today")):tr("progress.habits_goals_check_ins_amp_money"))+'</small></span><span class="life-entry-arrow" aria-hidden="true">›</span></button>'}

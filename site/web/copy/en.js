@@ -1,5 +1,19 @@
 // English presentation strings. Keep data identifiers in the domain modules.
 export default {
+  "googleAuth": {
+    "title": "Welcome to LifeArc",
+    "intro": "Sign in to save your progress and connect with friends.",
+    "adult": "I am 18 or older.",
+    "privacy": "Your money and personal notes stay private. Google is used only to verify your account.",
+    "signIn": "Continue with Google",
+    "signOut": "Sign out",
+    "signOutHelp": "Your account progress stays saved. Local-only data on this device will be cleared.",
+    "back": "Return to LifeArc",
+    "failed": "Sign-in could not be completed. Return to LifeArc and try again.",
+    "ageRequired": "Confirm that you are 18 or older to continue.",
+    "unavailable": "Account service is unavailable. Try again later.",
+    "full": "The pilot is full. Please try again when more places are available."
+  },
   "design": {"offline":"You are offline. Online features may be unavailable.","heart":"Send a heart","applaud":"Applaud","cheer":"Cheer","encourage":"Encourage","celebrate":"Celebrate","action":"Open"},
   "common": {
     "today": "Today",
