@@ -11,7 +11,7 @@ for(const [path,[mime,encoded]] of Object.entries(assets)){
  if(path==='/copy/en.js')source=source.replaceAll('Sign in with ChatGPT','Sign in with Google').replaceAll('ChatGPT account','Google account').replaceAll('ChatGPT identity','Google identity');
  if(path==='/index.html')source=source.replace('data-lifearc-mode="local"','data-lifearc-mode="local" data-lifearc-auth="google"');
  // Do not cache authenticated navigation HTML or an unauthenticated login page.
- if(path==='/sw.js')source=source.replace(/const cacheName='[^']+'/,"const cacheName='lifearc-cloudflare-v8'").replace("'./','./index.html',",'');
+ if(path==='/sw.js')source=source.replace(/const cacheName='[^']+'/,"const cacheName='lifearc-cloudflare-v9'").replace("'./','./index.html',",'');
  assets[path]=[mime,Buffer.from(source).toString('base64')];
 }
 assets['/cloudflare-session.js']=['text/javascript; charset=utf-8',readFileSync('cloudflare/session.js').toString('base64')];
@@ -26,7 +26,7 @@ for(const [path,asset] of Object.entries(assets)){
 }
 const output='const ASSETS='+JSON.stringify(privateAssets)+';\n'+input.slice(line+1);
 writeFileSync('cloudflare-build/legacy.js',output);
-writeFileSync('cloudflare-build/worker.js',"import app from './legacy.js';\nimport {makeCloudflareWorker} from '../cloudflare/auth.js';\nexport default makeCloudflareWorker(app);\n");
+writeFileSync('cloudflare-build/worker.js',"import app, {pushCron} from './legacy.js';\nimport {makeCloudflareWorker} from '../cloudflare/auth.js';\nexport default {...makeCloudflareWorker(app), scheduled(event,env,ctx){ctx.waitUntil(pushCron(env,Date.now()));}};\n");
 const zipped=gzipSync(output).length+gzipSync(readFileSync('cloudflare/auth.js')).length+gzipSync(readFileSync('web/copy/en.js')).length;
 console.log('Independent Worker build estimate: '+Math.ceil(zipped/1024)+' KiB gzip (free Worker limit 3 MiB).');
 if(zipped>3*1024*1024)throw Error('Worker exceeds free-tier compressed size');

@@ -119,3 +119,17 @@ sign-in. Never commit secrets or account-specific config to Git.
 
 ### v2.8 additive migration
 Before deploying the Crew Instants release, apply `drizzle/0013_crew_instants.sql` to the independent pilot D1 database only. It is idempotent and does not alter any prior migration or table. No R2 activation or paid AI services are required. For a configured `PROGRESS_MODERATOR_EMAIL`, the reported Instants queue is available to that moderator from Crew. Keep the original public-photo manual review unchanged.
+
+### v2.10 daily loop
+Apply additive \`drizzle/0014_daily_loop.sql\` to the independent pilot only
+before deploying. The Workers build config generator adds a five-minute
+Cron Trigger. The Worker schedules only due, opted-in devices and sends
+encrypted standard Web Push with a VAPID key generated in D1; never expose
+the private key or device credentials. No task names or financial information
+are in the lock-screen payload. Sign-out/session revocation cascades to
+subscriptions, and expired sessions are never sent notifications.
+Test notification delivery on an installed iOS Home Screen app and Android
+Chrome. Cron and mobile OS delivery are best effort; native Clock remains
+the correct choice for precise wake-up alarms. Calendar export remains a
+backup. No new services, billing plans or runtime dependencies are required.
+Monitor Workers Free scheduled CPU limits and D1 usage in the pilot.

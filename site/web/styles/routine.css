@@ -45,3 +45,20 @@
 .routine-reminder-field span{display:grid;gap:var(--s4)}
 .routine-delete{width:100%;min-height:44px}
 @media(max-width:350px){.routine-task{grid-template-columns:58px minmax(0,1fr) 44px 44px;gap:var(--s4)}}
+.routine-next{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:var(--s12);align-items:center;border-color:var(--game-purple);background:var(--game-purple-bg)}
+.routine-next-icon{display:grid;place-items:center;color:var(--game-purple);border-radius:var(--r8);height:44px;background:var(--panel)}
+.routine-next h3,.routine-next p{margin:0;overflow-wrap:anywhere}.routine-next small,.routine-next p{font-size:var(--f12);color:var(--muted)}
+.routine-task-actions{display:flex;justify-content:flex-end;gap:var(--s8);grid-column:2/-1;flex-wrap:wrap}
+.routine-mini{display:flex;gap:var(--s4);align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r8);font-size:var(--f12);min-height:44px;padding:var(--s4) var(--s8);color:var(--text)}
+.routine-mini .ui-icon{width:16px;height:16px;color:var(--accent)}
+.routine-snoozed{color:var(--game-purple)!important}
+.phone-panel{display:grid;gap:var(--s12);border-color:var(--surface-line)}
+.phone-head,.phone-sound{display:flex;align-items:center;gap:var(--s8)}
+.phone-head>svg,.phone-sound>svg{flex:none;color:var(--accent)}
+.phone-head h3,.phone-head p,.phone-status,.phone-note{margin:0}
+.phone-head p,.phone-note,.phone-status,.phone-sound small{font-size:var(--f12);color:var(--muted)}
+.phone-controls{display:grid;gap:var(--s8)}.phone-controls .life-primary{min-height:44px}
+.phone-sound{padding-top:var(--s12);border-top:1px solid var(--surface-line);flex-wrap:wrap}
+.phone-sound>div{flex:1;min-width:110px}.phone-sound small{display:block;line-height:1.4}
+.phone-sound>button{min-height:44px;white-space:nowrap;font-size:var(--f12)}
+.phone-status:empty{display:none}.routine-info summary{min-height:44px;align-content:center;cursor:pointer}

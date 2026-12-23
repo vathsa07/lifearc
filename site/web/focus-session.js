@@ -1,6 +1,7 @@
 import {t} from './copy/index.js';
 import {icon} from './components/icons.js';
 import {ACTIONS,FOCUS_MINUTES,FOCUS_MIN,FOCUS_MAX,validFocusMinutes,actionChoices,createFocus,syncFocus,remainingFocus,pauseFocus,resumeFocus,focusClock} from './focus-rules.js';
+import {playReminderSound} from './phone-reminders.js';
 const KEY='lifearc.arc2.focus.v1',DURATION_KEY='lifearc.arc2.focus.duration';
 const lastMinutes=()=>{try{const n=Number(localStorage.getItem(DURATION_KEY));if(validFocusMinutes(n))return n}catch{}return 10};
 const text=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -29,7 +30,7 @@ function tick(){
  const previous=session?.phase,s=state();
  if(!s||s.phase!=='running'){
   stopTicker();
-  if(previous==='running'){refreshCard();if(dialog?.open)paintDialog()}
+  if(previous==='running'){if(s?.phase==='ready')playReminderSound();refreshCard();if(dialog?.open)paintDialog()}
   return
  }
  const clock=focusClock(remainingFocus(s,Date.now()));
@@ -109,4 +110,12 @@ if(typeof document!=='undefined'){
   event.preventDefault();doAction(target.dataset.focusAction)
  });
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&session?.phase==='running')tick()})
+}
+
+// Pre-fill the adjustable focus form; never discard an active timer.
+export function openRoutineFocus(name){
+ openDialog();
+ if(state()||!dialog?.open)return;
+ const input=dialog.querySelector('[name=action][value=custom]');
+ if(input){input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));dialog.querySelector('[name=taskName]').value=String(name).slice(0,60)}
 }

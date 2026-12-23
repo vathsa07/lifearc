@@ -45,7 +45,16 @@ test('private Crew Instants: pair-specific streaks, one photo and voice daily, i
  assert.equal((await call('bob','/api/instants/send',{kind:'audio',mime:'audio/webm',media:audio,consent:true})).status,200);
  assert.equal((await call('bob','/api/instants')).data.friends.find(f=>f.alias==='Alice').todayDone,false);
  await call('bob','/api/instants/send',{kind:'photo',media:photo,consent:true});
- res=await call('alice','/api/instants');assert.equal(res.data.friends.find(x=>x.alias==='Bob').streak,3);assert.equal(res.data.friends.find(x=>x.alias==='Cara').streak,1);
+ res=await call('alice','/api/instants');assert.equal(res.data.friends.find(x=>x.alias==='Bob').streak,3);
+ assert.ok(res.data.weekly.count>=1);assert.equal(res.data.weekly.target,5);
+ assert.equal((await call('dave','/api/instants/react',{id,reaction:'heart'})).status,404);
+ assert.equal((await call('alice','/api/instants/react',{id,reaction:'heart'})).status,404);
+ assert.equal((await call('bob','/api/instants/react',{id,reaction:'bad'})).status,400);
+ let reaction=await call('bob','/api/instants/react',{id,reaction:'heart'});
+ assert.equal(reaction.status,200);assert.equal(reaction.data.feed.find(x=>x.id===id).reaction,'heart');
+ assert.equal((await call('alice','/api/instants')).data.feed.find(x=>x.id===id).cheers,1);
+ assert.equal((await call('bob','/api/instants/react',{id,reaction:'fire'})).data.feed.find(x=>x.id===id).reaction,'fire');
+ assert.equal((await call('bob','/api/instants/react',{id,reaction:null})).data.feed.find(x=>x.id===id).reaction,null);assert.equal(res.data.friends.find(x=>x.alias==='Cara').streak,1);
  assert.equal((await call('dave','/api/instants/media/'+id)).status,404);
  assert.equal((await call('bob','/api/instants/media/'+id)).status,200);
  assert.equal((await call('bob','/api/instants/media/'+voice,undefined,{Range:'bytes=0-9'})).status,206);

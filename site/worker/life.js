@@ -23,5 +23,6 @@ async function lifeAPI(req,env,url){
  if(b.revision!==state.revision)return err('Your data changed on another device. Refresh and try again.',409);
  let doc;try{doc=(kind==='plan'?lifePlanChange:lifeMoneyChange)(state.doc,action,b,indiaDay())}catch(ex){return err(ex.message)}
  if(!await lifeWrite(db,uid,kind,doc,state.revision))return err('Data changed or storage limit reached. Refresh and try again.',409);
+ if(kind==='plan'&&(action.startsWith('routine-')||action==='reminder'))await pushReschedule(db,uid,doc);
  return json({signedIn:true,account,day:indiaDay(),doc,revision:state.revision+1})
 }

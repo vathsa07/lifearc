@@ -32,13 +32,16 @@ export function lifePlanChange(doc,action,b,today,id=lifeNewId()){
    if(!lifeText(b.name,80)||!routineValidTime(b.time)||!ROUTINE_SCHEDULES.includes(b.schedule)||typeof b.reminder!=='boolean')lifeFail('Enter a task, time and repeat schedule.');
    if(b.schedule==='once'&&(!lifeValidDate(b.day)||b.day<today||b.day>lifeDate(today,365)))lifeFail('Choose a date within the next year.');
    const fields={name:b.name.trim(),time:b.time,schedule:b.schedule,day:b.schedule==='once'?b.day:null,reminder:b.reminder};
-   if(task&&action==='routine-edit')Object.assign(task,fields);
+   if(task&&action==='routine-edit'){Object.assign(task,fields);delete task.snooze;}
    else d.routine.push({id,...fields,created:today,marks:[]});
   }else if(action==='routine-check'){
    if(!task||!routineScheduled(task,today)||typeof b.done!=='boolean')lifeFail('Choose a task scheduled for today.');
    // Keep up to one year of completion dates per task, within the existing document limit.
-   if(b.done){if(!task.marks.includes(today))task.marks=[...task.marks,today].sort().slice(-366)}
+   if(b.done){delete task.snooze;if(!task.marks.includes(today))task.marks=[...task.marks,today].sort().slice(-366)}
    else task.marks=task.marks.filter(x=>x!==today);
+  }else if(action==='routine-snooze'){
+   if(!task||!task.reminder||!routineScheduled(task,today)||task.marks.includes(today)||!routineValidTime(b.time)||b.time<=task.time)lifeFail('Choose a later reminder today.');
+   task.snooze={day:today,time:b.time};
   }else if(action==='routine-remove'){
    if(!task)lifeFail('Routine task not found.');
    d.routine=d.routine.filter(x=>x.id!==task.id);
@@ -118,13 +121,37 @@ export function routineClock(now=Date.now()){
  const iso=new Date(now+19800000).toISOString();return {day:iso.slice(0,10),time:iso.slice(11,16)};
 }
 export const routinePart=time=>time<'12:00'?'morning':time<'17:00'?'afternoon':time<'21:00'?'evening':'night';
+export const routineAlertTime=(task,day)=>task.snooze?.day===day?task.snooze.time:task.time;
 export function routineDue(doc,now=Date.now()){
  const {day,time}=routineClock(now),minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
- return routineToday(doc,day).tasks.filter(t=>t.reminder&&!t.marks.includes(day)&&minutes(time)>=minutes(t.time)&&minutes(time)-minutes(t.time)<15);
+ return routineToday(doc,day).tasks.filter(t=>t.reminder&&!t.marks.includes(day)&&minutes(time)>=minutes(routineAlertTime(t,day))&&minutes(time)-minutes(routineAlertTime(t,day))<15);
 }
 export function routineNext(task,now=Date.now()){
  const {day,time}=routineClock(now);
  if(task.schedule==='once')return routineScheduled(task,task.day)&&(task.day>day||task.day===day&&task.time>=time)?task.day:null;
  for(let i=0;i<=7;i++){const date=lifeDate(day,i);if(routineScheduled(task,date)&&(i>0||task.time>=time))return date}
  return null;
+}
+
+// Find the next private alert, excluding completed occurrences. A daily reminder
+// is scheduled independently of task alerts; simultaneous alerts are grouped.
+export function nextRoutineAlert(doc,now=Date.now()){
+ const {day}=routineClock(now),r=doc?.reminder;let next=Infinity;
+ for(let offset=0;offset<=7;offset++){
+  const date=lifeDate(day,offset),weekday=new Date(date+'T00:00:00Z').getUTCDay();
+  const at=time=>Date.parse(date+'T'+time+':00+05:30');
+  for(const task of routineTasks(doc)){
+   if(!task.reminder||!routineScheduled(task,date)||task.marks.includes(date))continue;
+   const due=at(routineAlertTime(task,date));if(due>now)next=Math.min(next,due);
+  }
+  if(r?.enabled&&routineValidTime(r.time)&&(r.frequency==='daily'||r.frequency==='weekdays'&&weekday>=1&&weekday<=5||r.frequency==='weekly'&&weekday===1)){
+   const due=at(r.time);if(due>now)next=Math.min(next,due);
+  }
+  if(Number.isFinite(next))break;
+ }
+ // One-time tasks can be farther out than the weekly search window.
+ for(const task of routineTasks(doc))if(task.reminder&&task.schedule==='once'&&task.day>lifeDate(day,7)){
+  const due=Date.parse(task.day+'T'+task.time+':00+05:30');if(due>now)next=Math.min(next,due);
+ }
+ return Number.isFinite(next)?next:null;
 }

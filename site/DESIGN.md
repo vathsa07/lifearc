@@ -165,3 +165,13 @@ replace interaction. Existing file inputs, validation, moderation and
 visibility/consent rules remain. Photo selection alone does not upload.
 Generic legacy proof inputs without a processed-preview handler use a
 temporary local object URL. Native source behavior depends on the device.
+
+### v2.10 daily loop
+My day prioritizes the next unfinished task, progress, a chronological list
+and optional notification controls. A task can launch the existing adjustable
+focus timer, snooze today's alert ten minutes, or move a one-off task to
+tomorrow. The optional short in-app chime is session-scoped and does not
+promise lock-screen audio. Crew's daily photo ritual shows sent statuses,
+mutual friendship streaks and a five-day consistency target (the user and
+at least one friend send a photo on each counted day), plus three positive
+reactions. Older Crew actions remain under More crew activities.

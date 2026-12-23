@@ -1,6 +1,7 @@
 import {t,errorText} from './copy/index.js';
 import {icon} from './components/icons.js';
 import {INSTANT_MAX_PHOTO,INSTANT_MAX_AUDIO,INSTANT_CLIP_SECONDS} from './instant-rules.js';
+import {enhancePhotos} from './components/photo-picker.js';
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let info=null,loading=false,error='',dialog=null,kind='photo',media='',mime='',objectURL='',busy=false,recording=null,stream=null,recordTimer=null,rev=0,loadRev=0;
 const btn=(label,action,cls='secondary',id='')=>'<button type="button" class="'+cls+'" data-instant="'+action+'"'+(id?' data-id="'+e(id)+'"':'')+'>'+label+'</button>';
@@ -14,17 +15,26 @@ function queue(){
  if(!info?.admin)return '';
  return '<details class="instant-review"><summary>'+t('instants.reviewQueue')+' ('+info.queue.length+')</summary>'+ (info.queue.length?info.queue.map(x=>'<article class="instant-post"><strong>'+e(x.alias)+' · '+e(x.day)+'</strong>'+(x.media?postMedia(x):'<p>'+t('instants.mediaExpired')+'</p>')+'<div class="instant-post-actions">'+btn(t('instants.approve'),'approve','secondary',x.id)+btn(t('instants.reject'),'reject','secondary',x.id)+btn(t('instants.ban'),'ban','secondary',x.id)+'</div></article>').join(''):'<p>'+t('instants.noReports')+'</p>')+'</details>';
 }
+function reactionBar(p){
+ if(!info?.reactionsReady)return '';
+ if(p.mine)return p.cheers?'<p class="instant-success">'+icon('Heart')+' '+t('instants.cheers',{count:p.cheers})+'</p>':'';
+ return '<div class="instant-reactions">'+[['heart','Heart'],['clap','HandHeart'],['fire','Flame']].map(([r,i])=>'<button class="secondary" data-instant="react" data-id="'+e(p.id)+'" data-reaction="'+r+'" aria-pressed="'+(p.reaction===r)+'" aria-label="'+e(t(({heart:'instants.react_heart',clap:'instants.react_clap',fire:'instants.react_fire'})[r]))+'">'+icon(i)+'</button>').join('')+'</div>';
+}
 function content(){
  if(loading&&!info)return '<p role="status">'+t('instants.loading')+'</p>';
  if(error)return '<p role="alert">'+e(error)+'</p>'+btn(t('instants.retry'),'refresh');
  if(!info)return '<p>'+t('instants.loading')+'</p>';
  if(!info.signedIn)return '<p>'+t('instants.signIn')+'</p>';
  if(!info.hasSquad)return '<p>'+t('instants.inviteHelp')+'</p><button class="primary" data-nav="adventure">'+t('instants.invite')+'</button>'+queue();
- const mine=info.mine,voice=info.ownVoice;
- return '<div class="instant-actions"><button type="button" class="primary" data-instant="photo" '+(mine?'disabled':'')+'>'+icon('Camera')+'<span>'+t(mine?'instants.sentToday':'instants.sendPhoto')+'</span></button><button type="button" class="secondary" data-instant="voice" '+(voice?'disabled':'')+'>'+icon('Mic')+'<span>'+t(voice?'instants.voiceSent':'instants.voiceNote')+'</span></button></div>'+
+ const mine=info.mine,voice=info.ownVoice,weekly=info.weekly,active=mine?.status==='active',friends=info.friends.filter(f=>!f.muted);
+ const people=[{alias:t('instants.you'),sent:active},...friends];
+ const roster='<div class="instant-roster">'+people.map(f=>'<div class="instant-person"><span class="instant-avatar '+(f.sent?'sent':'')+'">'+e(f.alias.slice(0,1).toUpperCase())+(f.sent?'<i>'+icon('Check')+'</i>':'')+'</span><strong>'+e(f.alias)+'</strong><small>'+t(f.sent?'instants.sentLabel':'instants.notSent')+'</small></div>').join('')+(people.length<4?'<button class="instant-invite" data-nav="adventure"><span class="instant-avatar">'+icon('Plus')+'</span><small>'+t('instants.inviteFriend')+'</small></button>':'')+'</div>';
+ const week=weekly&&friends.length?'<div class="instant-week"><div class="instant-row"><span class="instant-week-icon">'+icon('Trophy')+'</span><div><h3>'+t('instants.weeklyGoal')+'</h3><small>'+t('instants.weeklyHelp')+'</small></div><strong>'+weekly.count+'/'+weekly.target+'</strong></div><div class="instant-week-days">'+weekly.marks.map((done,i)=>'<span class="'+(done?'done':'')+'"><small>'+t(['instants.day0','instants.day1','instants.day2','instants.day3','instants.day4','instants.day5','instants.day6'][i])+'</small>'+icon(done?'Check':'Circle')+'</span>').join('')+'</div>'+(weekly.count>=weekly.target?'<p class="instant-success">'+t('instants.weeklyDone')+'</p>':'')+'</div>':'';
+
+ return roster+week+'<div class="instant-actions"><button type="button" class="primary" data-instant="photo" '+(mine?'disabled':'')+'>'+icon(active?'Check':'Camera')+'<span>'+t(mine?'instants.sentToday':'instants.sendPhoto')+'</span></button><button type="button" class="secondary" data-instant="voice" '+(voice?'disabled':'')+'>'+icon('Mic')+'<span>'+t(voice?'instants.voiceSent':'instants.voiceNote')+'</span></button></div>'+
  (mine&&mine.status!=='active'?'<p class="instant-status">'+t('instants.photoUnavailable')+'</p>':'')+
  '<div class="instant-pairs"><h3>'+t('instants.friendStreaks')+'</h3>'+(info.friends.length?info.friends.map(f=>'<div class="instant-friend"><span class="instant-avatar">'+e(f.alias.slice(0,1).toUpperCase())+'</span><div><strong>'+e(f.alias)+'</strong><small>'+t(f.todayDone?'instants.bothSent':f.sent?'instants.friendSent':mine?.status==='active'?'instants.waitingFriend':'instants.readyTogether')+'</small></div><span class="instant-streak '+(f.todayDone?'complete':'')+'" aria-label="'+e(t('instants.streakCount',{count:f.streak}))+'">'+icon('Flame')+'<b>'+f.streak+'</b></span>'+(f.muted&&f.postId?btn(t('instants.unmute'),'unmute','instant-link',f.postId):'')+'</div>').join(''):'<p>'+t('instants.inviteHelp')+'</p><button class="secondary" data-nav="adventure">'+t('instants.invite')+'</button>')+'</div>'+
- '<div class="instant-feed"><div class="instant-row"><h3>'+t('instants.todaysInstants')+'</h3>'+btn(t('instants.refresh'),'refresh','instant-link')+'</div>'+(info.feed.length?info.feed.map(p=>'<article class="instant-post"><div class="instant-row"><strong>'+e(p.mine?t('instants.you'):p.alias)+'</strong><small>'+t(p.kind==='photo'?'instants.photo':'instants.voiceNote')+'</small></div>'+postMedia(p)+'<div class="instant-post-actions">'+(p.mine?btn(t('instants.remove'),'remove','instant-link',p.id):btn(t('instants.report'),'report','instant-link',p.id)+btn(t('instants.mute'),'mute','instant-link',p.id)+btn(t('instants.block'),'block','instant-link',p.id))+'</div></article>').join(''):'<p>'+t('instants.emptyFeed')+'</p>')+'</div>'+queue();
+ '<div class="instant-feed"><div class="instant-row"><h3>'+t('instants.todaysInstants')+'</h3>'+btn(t('instants.refresh'),'refresh','instant-link')+'</div>'+(info.feed.length?info.feed.map(p=>'<article class="instant-post"><div class="instant-row"><strong>'+e(p.mine?t('instants.you'):p.alias)+'</strong><small>'+t(p.kind==='photo'?'instants.photo':'instants.voiceNote')+'</small></div>'+postMedia(p)+reactionBar(p)+'<div class="instant-post-actions">'+(p.mine?btn(t('instants.remove'),'remove','instant-link',p.id):btn(t('instants.report'),'report','instant-link',p.id)+btn(t('instants.mute'),'mute','instant-link',p.id)+btn(t('instants.block'),'block','instant-link',p.id))+'</div></article>').join(''):'<p>'+t('instants.emptyFeed')+'</p>')+'</div>'+queue();
 }
 export function instantSection(){return '<section class="instant-section"><div class="instant-header"><div><h2>'+t('instants.title')+'</h2><p>'+t('instants.help')+'</p></div><span class="instant-camera" aria-hidden="true">'+icon('Camera')+'</span></div><div id="crew-instants" aria-live="polite">'+content()+'</div></section>'}
 function paint(){const root=document.querySelector('#crew-instants');if(root)root.innerHTML=content()}
@@ -50,7 +60,7 @@ function open(type){
  release();kind=type;
  if(!dialog){dialog=document.createElement('dialog');dialog.className='instant-dialog';dialog.setAttribute('aria-label',t('instants.title'));document.body.append(dialog);dialog.addEventListener('close',()=>release());dialog.addEventListener('cancel',ev=>{if(busy)ev.preventDefault()});dialog.addEventListener('change',ev=>{if(ev.target.matches('[name=instantPhoto]'))choosePhoto(ev.target);if(ev.target.name==='consent')sync()});dialog.addEventListener('submit',send)}
  dialog.innerHTML='<div class="instant-row"><h2>'+t(type==='photo'?'instants.sendPhoto':'instants.voiceNote')+'</h2>'+btn('×','close','iconbtn')+'</div><p>'+t(type==='photo'?'instants.photoHelp':'instants.audioHelp')+'</p><form data-instant-form>'+(type==='photo'?'<label class="daily-upload"><strong>'+t('instants.choosePhoto')+'</strong><input type="file" name="instantPhoto" accept="image/jpeg,image/png,image/webp" required></label>':'<div class="instant-record"><button type="button" class="secondary" data-instant="record">'+icon('Mic')+' '+t('instants.record')+'</button><button type="button" class="secondary" data-instant="stop" hidden>'+t('instants.stop')+'</button></div>')+'<div id="instant-preview"></div><label class="instant-consent"><input type="checkbox" name="consent" required><span>'+t(type==='photo'?'instants.photoConsent':'instants.audioConsent')+'</span></label><button class="primary" type="submit" disabled>'+t('instants.send')+'</button><p class="instant-status" role="status"></p></form><small>'+t('instants.retention')+'</small>';
- if(!dialog.open)dialog.showModal();
+ if(type==='photo')enhancePhotos(dialog);if(!dialog.open)dialog.showModal();
 }
 function sync(){const b=dialog?.querySelector('button[type=submit]');if(b)b.disabled=busy||!media||!dialog.querySelector('[name=consent]')?.checked}
 function b64(bytes){let result='';for(let i=0;i<bytes.length;i+=8192)result+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(result)}
@@ -92,16 +102,16 @@ async function record(){
 async function send(ev){
  if(!ev.target.matches('[data-instant-form]'))return;ev.preventDefault();ev.stopPropagation();if(busy||!media||!dialog.querySelector('[name=consent]').checked)return;
  busy=true;sync();status(t('instants.sending'));
- try{info=await request('send',{kind,media,mime,consent:true});close();paint();status('')}catch(ex){status(ex.message)}finally{busy=false;sync()}
+ try{info=await request('send',{kind,media,mime,consent:true});close();paint();document.dispatchEvent(new CustomEvent('life-toast',{detail:t('instants.sentConfirmation')}))}catch(ex){status(ex.message)}finally{busy=false;sync()}
 }
-async function change(action,id){
+async function change(action,id,reaction){
  if(busy||!id)return;
  const messages={remove:'instants.confirmRemove',report:'instants.confirmReport',block:'instants.confirmBlock',ban:'instants.confirmBan',reject:'instants.confirmReject'};
  if(messages[action]&&!confirm(t(messages[action])))return;
  busy=true;
- try{const review=['approve','reject','ban'].includes(action);info=await request(review?'review':action,review?{id,decision:action}:{id});error='';paint()}catch(ex){error=ex.message;paint()}finally{busy=false}
+ try{const review=['approve','reject','ban'].includes(action);info=await request(review?'review':action,review?{id,decision:action}:action==='react'?{id,reaction:info.feed.find(p=>p.id===id)?.reaction===reaction?null:reaction}:{id});error='';paint()}catch(ex){error=ex.message;paint()}finally{busy=false}
 }
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('[data-instant]');if(!b||b.disabled)return;
- const a=b.dataset.instant;if(a==='refresh')refreshInstants();else if(a==='photo'||a==='voice')open(a==='photo'?'photo':'audio');else if(a==='close'&&!busy)close();else if(a==='record')record();else if(a==='stop'&&recording?.state==='recording')recording.stop();else if(['remove','report','mute','unmute','block','approve','reject','ban'].includes(a))change(a,b.dataset.id);
+ const a=b.dataset.instant;if(a==='refresh')refreshInstants();else if(a==='photo'||a==='voice')open(a==='photo'?'photo':'audio');else if(a==='close'&&!busy)close();else if(a==='record')record();else if(a==='stop'&&recording?.state==='recording')recording.stop();else if(['remove','report','mute','unmute','block','approve','reject','ban','react'].includes(a))change(a,b.dataset.id,b.dataset.reaction);
 });

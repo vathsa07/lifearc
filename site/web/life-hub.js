@@ -3,13 +3,15 @@ import {featureEnabled} from './experience.js';
 import {LIFE_CATEGORIES,LIFE_VISIBILITY,LIFE_EXPENSES,LIFE_INCOMES,lifeDate,lifeWeek,lifeStreak,lifePlanDefault,lifeMoneyDefault,lifePlanChange,lifeMoneyChange,lifeBudget,lifeINR} from './life-rules.js';
 import {LIFE_COPY as C} from './life-copy.js';
 import {arcDay} from './arc-rules.js';
-import {routineTasks,routineDue,routineClock} from './life-rules.js';
+import {routineTasks,routineDue,routineClock,routineAlertTime} from './life-rules.js';
 import {routineEntry,routinePage,routineForm,routineEditActions,routineCalendar} from './routine-ui.js';
+import {playReminderSound} from './phone-reminders.js';
+import {openRoutineFocus} from './focus-session.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY="lifearc.arc2.life.";
 let kind='week',mode='loading',accountKey='',states={},error='',busy=false,loadSeq=0,modal=null,moneyMonth='',formMode='',formId='';
 const today=()=>arcDay();
-let routineFresh=0,routineDay='',routinePolling=false,routineSeen=new Set(),foregroundLoad=0,summaryLoading=false;
+let routineLastMinute='',routineFresh=0,routineDay='',routinePolling=false,routineSeen=new Set(),foregroundLoad=0,summaryLoading=false;
 const google=()=>document.documentElement.dataset.lifearcAuth==='google';
 async function verified(r){
  if(!google())return r;
@@ -25,16 +27,18 @@ function routineAlerts(){
  if(google()){try{if(localStorage.getItem('lifearc.cloudflare.account')!==document.querySelector('meta[name="lifearc-account"]')?.content)return}catch{return}}
  const day=routineClock().day,key='lifearc.routine.alerts.'+accountKey+'.'+day;
  let seen=[];try{seen=JSON.parse(sessionStorage.getItem(key)||'[]');if(!Array.isArray(seen))seen=[]}catch{}
- const due=routineDue(states.plan.doc).filter(task=>!seen.includes(task.id)&&!routineSeen.has(key+task.id));
+ const receipt=task=>task.id+'@'+routineAlertTime(task,day);
+ const due=routineDue(states.plan.doc).filter(task=>!seen.includes(receipt(task))&&!routineSeen.has(key+receipt(task)));
  if(!due.length)return;
- for(const task of due){seen.push(task.id);routineSeen.add(key+task.id)}
+ for(const task of due){seen.push(receipt(task));routineSeen.add(key+receipt(task))}
  try{sessionStorage.setItem(key,JSON.stringify(seen));for(const k of Object.keys(sessionStorage))if(k.startsWith('lifearc.routine.alerts.')&&!k.endsWith('.'+day))sessionStorage.removeItem(k)}catch{}
+ playReminderSound();
  document.dispatchEvent(new CustomEvent('life-toast',{detail:due.length===1?tr('routine.alert',{name:due[0].name}):tr('routine.alertMany',{count:due.length})}));
 }
 export function startRoutineReminders(){
  if(routinePolling)return;routinePolling=true;
- // No notification permission, push subscription or external service. Only while visible.
- const tick=()=>{if(document.visibilityState!=='visible'||!document.querySelector('.shell'))return;if(!routineFresh||(routineTasks(states.plan?.doc).some(t=>t.reminder)&&Date.now()-routineFresh>=300000))refreshLifeSummary();else routineAlerts();if(routineDay!==today()&&kind==='routine'&&!modal?.open){routineDay=today();paint()}};
+ // Foreground alert fallback; background notification delivery is opt-in.
+ const tick=()=>{if(document.visibilityState!=='visible'||!document.querySelector('.shell'))return;if(!routineFresh||(routineTasks(states.plan?.doc).some(t=>t.reminder)&&Date.now()-routineFresh>=300000))refreshLifeSummary();else routineAlerts();if(kind==='routine'&&!modal?.open&&!busy&&document.querySelector('#life-body')){const clock=routineClock();if(routineLastMinute!==clock.time||routineDay!==clock.day){routineLastMinute=clock.time;routineDay=clock.day;paint()}}};
  setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){routineFresh=0;tick()}});
 }
 const readGuest=k=>{try{return JSON.parse(localStorage.getItem(KEY+k))||defaultDoc(k)}catch{return defaultDoc(k)}};
@@ -141,7 +145,7 @@ async function mutate(k,action,b,keep=false){
  if(busy||!states[k])return;const updated=action==='checkin'&&!!states[k].doc.checkins[today()];busy=true;loadSeq++;error='';const dlg=modal?.open?modal:null;if(dlg){dlg.querySelectorAll('button').forEach(x=>x.disabled=true);dlg.querySelector('.life-dialog-status').textContent=tr("progress.saving")}
  try{if(mode==='account'){const next=await api(k,action,{...b,revision:states[k].revision});if('account:'+next.account!==accountKey)throw Error(tr("progress.account_changed_reopen_your_progress"));states[k]={doc:next.doc,revision:next.revision}}else if(mode==='device'){const doc=(k==='plan'?lifePlanChange:lifeMoneyChange)(states[k].doc,action,b,today());if(!storeGuest(k,doc))throw Error(tr("errors.progress_device_storage_unavailable"));states[k]={doc,revision:0}}else throw Error(tr("progress.reconnect_to_save"));
  if(k==='plan'){routineFresh=Date.now();routineDay=today();paintRoutineEntry()}
- if(dlg&&!keep)dlg.close();paint();if(action.startsWith('routine-'))document.dispatchEvent(new CustomEvent('life-toast',{detail:tr(action==='routine-check'?(b.done?'routine.completed':'routine.unchecked'):action==='routine-remove'?'routine.removed':'routine.saved')}));if(keep)reminder();if(action==='checkin')document.dispatchEvent(new CustomEvent('life-toast',{detail:tr(updated?'pilotFeedback.checkinUpdated':'pilotFeedback.checkinSaved')}))
+ if(dlg&&!keep)dlg.close();paint();if(action.startsWith('routine-'))document.dispatchEvent(new CustomEvent('life-toast',{detail:tr(action==='routine-check'?(b.done?'routine.completed':'routine.unchecked'):action==='routine-remove'?'routine.removed':action==='routine-snooze'?'routine.snoozeSaved':'routine.saved')}));if(keep)reminder();if(action==='checkin')document.dispatchEvent(new CustomEvent('life-toast',{detail:tr(updated?'pilotFeedback.checkinUpdated':'pilotFeedback.checkinSaved')}))
  }catch(ex){error=ex.message;if(dlg?.open)dlg.querySelector('.life-dialog-status').textContent=ex.message;else paint()}
  finally{busy=false;if(modal?.open)modal.querySelectorAll('button').forEach(x=>x.disabled=false)}
 }
@@ -151,6 +155,9 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button[data-li
  if(a==='tab'){if(v!=='week'&&!C.tabs[v])return;kind=v;error='';loadSeq++;paint();refreshLife()}
  else if(a==='retry')refreshLife();else if(a==='close')modal?.close();
  else if(a==='routine-add')editRoutine();else if(a==='routine-edit')editRoutine(id);
+ else if(a==='routine-focus'){const task=routineTasks(state('plan')).find(t=>t.id===id);if(task)openRoutineFocus(task.name)}
+ else if(a==='routine-tomorrow'){const task=routineTasks(state('plan')).find(t=>t.id===id);if(task?.schedule==='once'&&!task.marks.includes(today()))mutate('plan','routine-edit',{...task,day:lifeDate(today(),1)})}
+ else if(a==='routine-snooze'){const {day,time}=routineClock(),next=routineClock(Date.now()+600000);if(day===next.day&&next.time>time)mutate('plan',a,{id,time:next.time});}
  else if(a==='routine-check')mutate('plan',a,{id,done:v==='true'});
  else if(a==='routine-remove'){if(confirm(tr('routine.confirmDelete')))mutate('plan',a,{id})}
  else if(a==='routine-calendar'||a==='routine-calendar-all')downloadRoutine(id);

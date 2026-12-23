@@ -18,3 +18,11 @@ export function instantAudioMime(bytes,mime){
  if(mime==='audio/mp4')return String.fromCharCode(...bytes.slice(4,8))==='ftyp';
  return false;
 }
+
+// A consistency target: count distinct days of mutual photo sharing this week.
+export function instantWeekly(days,today){
+ const monday=instantShift(today,-((new Date(today+'T00:00:00Z').getUTCDay()+6)%7));
+ const unique=new Set(days.filter(day=>day>=monday&&day<=today));
+ const marks=Array.from({length:7},(_,i)=>unique.has(instantShift(monday,i)));
+ return {marks,count:marks.filter(Boolean).length,target:5};
+}

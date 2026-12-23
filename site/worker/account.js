@@ -111,6 +111,8 @@ async function accountAPI(req,env,url){
    wins:await many(db,'SELECT day,category,created FROM arc_daily WHERE uid=? ORDER BY day DESC',uid),
    photos:await many(db,'SELECT id,day,category,status,alias,created FROM progress_photos WHERE uid=? ORDER BY day DESC',uid),
    crewInstants:await instantExport(db,uid),
+   crewInstantReactions:await one(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='crew_instant_reactions'")?await many(db,'SELECT i.day,i.kind,r.reaction FROM crew_instant_reactions r JOIN crew_instants i ON i.id=r.post WHERE r.uid=? ORDER BY i.day DESC',uid):[],
+   phoneNotifications:await one(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='life_push_devices'")?await many(db,'SELECT next_at AS nextReminder FROM life_push_devices WHERE uid=?',uid):[],
    circleWins:await many(db,'SELECT day,category,deleted,created FROM daily_wins WHERE uid=? ORDER BY day DESC',uid),
    adventureCheckins:await many(db,'SELECT day,mood,deleted,created FROM adventure_checkins WHERE uid=? ORDER BY day DESC',uid),
    squadProofs:await many(db,'SELECT week,quest,created FROM squad_proofs WHERE uid=? ORDER BY created DESC',uid),

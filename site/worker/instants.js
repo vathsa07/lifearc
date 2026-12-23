@@ -20,11 +20,12 @@ async function instantVisible(db,uid,id,crew,allowMuted=false){
 async function instantSnapshot(db,uid,admin,crew,now=Date.now()){
  const day=indiaDay(),mine=crew?await one(db,"SELECT id,kind,category,status,created,expires FROM crew_instants WHERE uid=? AND squad=? AND day=? AND kind='photo'",uid,crew.squad,day):null;
  const ownVoice=crew?await one(db,"SELECT id,kind,category,status,created,expires FROM crew_instants WHERE uid=? AND squad=? AND day=? AND kind='audio'",uid,crew.squad,day):null;
- const friends=[],feed=[];
+ const friends=[],feed=[],together=[];
  if(crew){
   const roster=await many(db,"SELECT m.uid,m.alias,EXISTS(SELECT 1 FROM life_mutes WHERE owner=? AND target=m.uid) AS muted FROM squad_members m WHERE m.squad=? AND m.uid<>? AND NOT EXISTS(SELECT 1 FROM progress_bans WHERE uid=m.uid) AND NOT EXISTS(SELECT 1 FROM arc_deletions WHERE uid=m.uid) AND "+blockedClause('m.uid')+" ORDER BY m.joined,m.uid",uid,crew.squad,uid,uid,uid);
   for(const f of roster){
    const rows=await many(db,"SELECT a.day FROM crew_instants a JOIN crew_instants b ON b.day=a.day AND b.squad=a.squad WHERE a.uid=? AND b.uid=? AND a.squad=? AND a.status='active' AND b.status='active' AND a.kind='photo' AND b.kind='photo' AND a.day<=? ORDER BY a.day DESC",uid,f.uid,crew.squad,day);
+   if(!f.muted)together.push(...rows.map(x=>x.day));
    const posts=await many(db,"SELECT id,kind,category,created,expires FROM crew_instants WHERE uid=? AND squad=? AND day=? AND status='active'",f.uid,crew.squad,day);
    const post=posts.find(p=>p.kind==='photo');
    friends.push({alias:f.alias,muted:!!f.muted,sent:!!post,postId:posts[0]?.id||null,...instantStreak(rows.map(x=>x.day),day)});
@@ -32,8 +33,14 @@ async function instantSnapshot(db,uid,admin,crew,now=Date.now()){
   }
   for(const own of [mine,ownVoice])if(own?.status==='active'&&own.expires>now)feed.push({...own,alias:crew.alias,mine:true,media:true});
  }
+ // Only positive reactions from current, visible members. No private identifiers in feed.
+ const reactionsReady=!!await one(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='crew_instant_reactions'");
+ if(reactionsReady)for(const p of feed){
+  const rows=await many(db,"SELECT r.reaction,r.uid=? AS mine FROM crew_instant_reactions r JOIN squad_members m ON m.uid=r.uid AND m.squad=? WHERE r.post=? AND NOT EXISTS(SELECT 1 FROM life_mutes mu WHERE mu.owner=? AND mu.target=r.uid) AND NOT EXISTS(SELECT 1 FROM progress_bans b WHERE b.uid=r.uid) AND "+blockedClause('r.uid'),uid,crew.squad,p.id,uid,uid,uid);
+  p.reaction=rows.find(r=>r.mine)?.reaction||null;p.cheers=rows.length;
+ }
  const queue=admin?await many(db,"SELECT i.id,i.kind,i.day,i.category,m.alias,(SELECT count(*) FROM crew_instant_reports r WHERE r.post=i.id) AS reports,EXISTS(SELECT 1 FROM crew_instant_media im WHERE im.post=i.id AND im.expires>?) AS media FROM crew_instants i JOIN squad_members m ON m.uid=i.uid AND m.squad=i.squad WHERE i.status='reported' ORDER BY i.created LIMIT 50",now):[];
- return {signedIn:true,hasSquad:!!crew,day,mine,ownVoice,friends,feed:feed.sort((a,b)=>b.created-a.created),admin,queue};
+ return {signedIn:true,hasSquad:!!crew,day,mine,ownVoice,friends,weekly:instantWeekly(together,day),reactionsReady,feed:feed.sort((a,b)=>b.created-a.created),admin,queue};
 }
 async function instantExport(db,uid){
  if(!await one(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='crew_instants'"))return [];
@@ -96,6 +103,12 @@ async function instantsAPI(req,env,url){
    ...(payload?[stmt(db,'INSERT INTO crew_instant_media(post,mime,payload,expires) SELECT id,?,?,? FROM crew_instants WHERE id=?',mime,payload,expires,id)]:[])
   ]);
   if(!changed(results[0]))return err('You already sent this type of update today, or your crew changed.',409);
+ }else if(action==='react'){
+  if(!instantId(b.id)||!(b.reaction===null||['heart','clap','fire'].includes(b.reaction)))return err('Choose a positive reaction.');
+  const p=await instantVisible(db,uid,b.id,crew.squad);if(!p||p.uid===uid||p.expires<=now)return err('Instant unavailable.',404);
+  if(!await one(db,"SELECT 1 FROM sqlite_master WHERE type='table' AND name='crew_instant_reactions'"))return err('This feature is not ready yet.',503);
+  if(b.reaction===null)await run(db,'DELETE FROM crew_instant_reactions WHERE post=? AND uid=?',p.id,uid);
+  else await run(db,'INSERT INTO crew_instant_reactions(post,uid,reaction) VALUES(?,?,?) ON CONFLICT(post,uid) DO UPDATE SET reaction=excluded.reaction',p.id,uid,b.reaction);
  }else if(action==='remove'){
   if(!instantId(b.id))return err('Choose an Instant.');
   const p=await one(db,'SELECT id FROM crew_instants WHERE id=? AND uid=? AND squad=?',b.id,uid,crew.squad);if(!p)return err('Instant unavailable.',404);
