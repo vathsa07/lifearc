@@ -6,8 +6,10 @@ CREATE INDEX squad_members_squad ON squad_members(squad);
 --> statement-breakpoint
 CREATE TABLE squad_proofs (uid TEXT NOT NULL, squad TEXT NOT NULL REFERENCES squads(id) ON DELETE CASCADE, week TEXT NOT NULL, quest TEXT NOT NULL, digest TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(uid,week,quest), UNIQUE(uid,digest));
 --> statement-breakpoint
+
 CREATE INDEX squad_proofs_score ON squad_proofs(squad,week);
 --> statement-breakpoint
+
 CREATE TABLE squad_cheers (id TEXT PRIMARY KEY, squad TEXT NOT NULL REFERENCES squads(id) ON DELETE CASCADE, uid TEXT NOT NULL, phrase TEXT NOT NULL, created INTEGER NOT NULL);
 --> statement-breakpoint
 CREATE INDEX squad_cheers_feed ON squad_cheers(squad,created);
