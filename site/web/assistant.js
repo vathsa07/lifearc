@@ -7,6 +7,8 @@ const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 const mascot=(large=false)=>'<span class="arc-buddy'+(large?' arc-buddy-large':'')+'" aria-hidden="true"><span class="arc-buddy-antenna"></span><span class="arc-buddy-face"><i></i><i></i><b></b></span></span>';
 export function configureAssistant(open){openDraft=open}
 export function assistantCard(){return '<button type="button" class="assistant-launch" data-assistant="open">'+mascot()+'<span><strong>'+t('coach.title')+'</strong><small>'+t('coach.cardHelp')+'</small></span><span class="assistant-mic-icon">'+icon('MessageCircle')+'</span></button>'}
+// The shared authenticated shell owns a single launcher; the legacy card remains available.
+export function assistantLauncher(){return '<button type="button" class="coach-fab" data-assistant="open" aria-haspopup="dialog" aria-label="'+escape(t('coach.launch'))+'" title="'+escape(t('coach.launch'))+'">'+mascot()+'<span class="coach-fab-label">'+escape(t('coach.shortName'))+'</span></button>'}
 export function openAssistantUpdates(){open()}
 const examples=['assistant.exampleExpense','assistant.exampleMood','assistant.exampleHabit','assistant.exampleGoal'];
 const speech=()=>globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition;

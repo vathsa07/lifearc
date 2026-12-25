@@ -1,15 +1,32 @@
-/* A focused conversational surface, using the existing LifeArc companion and tokens. */
-.coach-dialog{display:none;width:min(calc(100% - 16px),var(--content));max-height:92dvh;padding:0;background:var(--panel);color:var(--text);border:1px solid var(--surface-line);border-radius:var(--r16);overflow:hidden}
-.coach-dialog[open]{display:flex;flex-direction:column}
-.coach-head{display:flex;align-items:center;gap:var(--s12);padding:var(--s12) var(--s16);border-bottom:1px solid var(--surface-line)}
+/* One persistent corner launcher in the signed-in shell. */
+.coach-fab{position:fixed;z-index:6;right:max(var(--s12),env(safe-area-inset-right),calc((100vw - var(--content))/2 + var(--s12)));bottom:calc(80px + env(safe-area-inset-bottom));width:56px;height:64px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border:1px solid var(--surface-line);border-radius:var(--r16);background:var(--panel);color:var(--text);box-shadow:var(--shadow);cursor:pointer}
+.coach-fab .arc-buddy{width:44px;height:44px;border-radius:var(--r16);background:var(--game-orange-bg)}
+.coach-fab .arc-buddy-face{transform:scale(.9)}.coach-fab .arc-buddy-antenna{top:2px}
+.coach-fab-label{font-size:var(--f12);font-weight:600;line-height:16px}
+.coach-fab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.shell>.main{padding-bottom:calc(156px + env(safe-area-inset-bottom))}
+.shell:has(input:not([type=checkbox]):not([type=radio]):focus,textarea:focus,select:focus) .coach-fab{visibility:hidden}
+/* Compact help popover, modal focus containment and a scrollable message region. */
+dialog.coach-dialog{display:none;inset:auto max(var(--s12),env(safe-area-inset-right),calc((100vw - var(--content))/2 + var(--s12))) calc(80px + env(safe-area-inset-bottom)) auto;margin:0;width:min(396px,calc(100vw - 24px));max-width:var(--content);max-height:calc(100dvh - 104px - env(safe-area-inset-bottom));padding:0;background:var(--panel);color:var(--text);border:1px solid var(--surface-line);border-radius:var(--r16);overflow:hidden;box-shadow:var(--shadow)}
+dialog.coach-dialog[open]{display:flex;flex-direction:column}
+.coach-dialog::backdrop{background:#0007;backdrop-filter:none}
+.coach-head{position:static;flex:none;display:flex;align-items:center;gap:var(--s12);padding:var(--s8) var(--s12);border-bottom:1px solid var(--surface-line)}
 .coach-head>div{flex:1;min-width:0}.coach-head h2{margin:0;font-size:var(--f20)}.coach-head small{color:var(--muted);font-size:var(--f12)}
+.coach-head button{width:var(--tap);height:var(--tap);min-width:var(--tap);flex:none}
 .coach-tools{display:flex;justify-content:space-between;padding:0 var(--s12);border-bottom:1px solid var(--surface-line)}
+.coach-tools[hidden],.coach-approval[hidden]{display:none!important}
 .coach-tools button{display:flex;gap:var(--s4);align-items:center;min-height:var(--tap);font-size:var(--f14)}
 .coach-tools .ui-icon{width:18px;height:18px}
-.coach-history{flex:1;min-height:80px;overflow-y:auto;padding:var(--s16);display:flex;flex-direction:column;gap:var(--s12);overscroll-behavior:contain}
-.coach-intro{display:grid;gap:var(--s8)}.coach-intro h3{font-size:var(--f20);margin:0}.coach-intro p{color:var(--muted);font-size:var(--f14);margin:0;line-height:1.5}
-.coach-prompts{display:grid;grid-template-columns:1fr 1fr;gap:var(--s8);margin-top:var(--s8)}
-.coach-prompts button{min-height:var(--tap);font-size:var(--f14);text-align:left;white-space:normal;overflow-wrap:normal;word-break:normal}
+.coach-history{flex:1;min-height:64px;overflow-y:auto;padding:var(--s12);display:flex;flex-direction:column;gap:var(--s12);overscroll-behavior:contain}
+.coach-intro{display:grid;gap:var(--s4)}.coach-intro h3{font-size:var(--f20);margin:0}.coach-intro p{color:var(--muted);font-size:var(--f14);margin:0;line-height:1.5}
+.coach-prompts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s8);margin-top:var(--s8)}
+.coach-topic{display:flex;align-items:center;gap:var(--s8);min-height:64px;padding:var(--s8);text-align:left;color:var(--text);background:var(--panel2);border:1px solid var(--surface-line);border-radius:var(--r8);font-size:var(--f14);font-weight:600;line-height:1.25;min-width:0}
+.coach-topic>span:nth-child(2){flex:1;min-width:0;overflow-wrap:break-word}
+.coach-topic>.ui-icon{width:14px;height:14px;flex:none;color:var(--muted)}
+.coach-topic-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r8);background:var(--game-orange-bg);color:var(--accent);flex:none}
+.coach-topic-icon[data-topic=plan],.coach-topic-icon[data-topic=habits]{background:var(--success-bg);color:var(--success)}
+.coach-topic-icon[data-topic=app],.coach-topic-icon[data-topic=voice]{background:var(--panel);color:var(--muted)}
+.coach-topic-icon .ui-icon{width:20px;height:20px}
 .coach-message{max-width:100%;border-radius:var(--r16);padding:var(--s12);background:var(--panel2);border:1px solid var(--surface-line);display:grid;gap:var(--s8)}
 .coach-user{align-self:flex-end;background:var(--success-bg);max-width:88%}
 .coach-message>span{font-size:var(--f12);color:var(--muted);font-weight:600}
@@ -17,11 +34,23 @@
 .coach-sources{font-size:var(--f12);color:var(--muted)}.coach-sources summary{cursor:pointer;min-height:var(--tap);display:flex;align-items:center;color:var(--accent)}
 .coach-sources section{padding:var(--s8) 0;border-top:1px solid var(--surface-line)}.coach-sources p{font-size:var(--f12);margin-top:var(--s4)}
 .coach-availability,.coach-thinking{font-size:var(--f12);color:var(--muted)}
-.coach-composer{flex:none;display:grid;gap:var(--s8);padding:var(--s12) var(--s16);border-top:1px solid var(--surface-line);background:var(--panel)}
-.coach-composer .field{margin:0}.coach-composer textarea{width:100%;min-height:56px;max-height:100px;resize:vertical;font-size:var(--f16)}
-.coach-consent{display:flex;align-items:center;gap:var(--s8);font-size:var(--f12);color:var(--muted);line-height:1.35;cursor:pointer;min-height:32px}
-.coach-consent input{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+.coach-composer{flex:none;display:grid;gap:var(--s4);padding:var(--s8) var(--s12);border-top:1px solid var(--surface-line);background:var(--panel);max-height:55dvh;overflow-y:auto;overscroll-behavior:contain}
+.coach-input-row{display:flex;align-items:flex-end;gap:var(--s8);min-width:0}
+.coach-composer textarea{flex:1;min-width:0;width:100%;min-height:var(--tap);max-height:96px;resize:vertical;font:inherit;font-size:var(--f16);color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:var(--r8);padding:var(--s12);margin:0}
 .coach-composer button{min-height:var(--tap);display:flex;justify-content:center;align-items:center;gap:var(--s8)}
-.coach-composer button .ui-icon{width:18px;height:18px}
+.coach-input-row button{width:var(--tap);min-width:var(--tap);height:var(--tap);padding:0;flex:none}
+.coach-composer button .ui-icon{width:20px;height:20px}
+.coach-privacy{font-size:var(--f12);color:var(--muted)}
+.coach-privacy summary{display:flex;align-items:center;gap:var(--s4);cursor:pointer;min-height:var(--tap)}
+.coach-privacy summary .ui-icon{width:16px;height:16px;color:var(--success)}
+.coach-privacy[open] summary{color:var(--text)}
+.coach-consent{display:flex;align-items:center;gap:var(--s8);font-size:var(--f12);color:var(--muted);line-height:1.35;cursor:pointer;min-height:var(--tap)}
+.coach-consent input{width:20px;height:20px;flex:none;accent-color:var(--accent)}
+.coach-approval{padding:var(--s8);background:var(--panel2);border:1px solid var(--surface-line);border-radius:var(--r8);margin-top:var(--s4)}
+.coach-approval p{margin:0 0 var(--s8);font-size:var(--f14);line-height:1.4;color:var(--text)}
+.coach-approval>div{display:flex;flex-wrap:wrap;gap:var(--s8)}.coach-approval button{flex:1;min-width:max-content;font-size:var(--f14);padding:var(--s8)}
 .coach-note,.coach-status{font-size:var(--f12);line-height:1.4;margin:0;color:var(--muted)}.coach-note a{color:var(--accent)}.coach-status:empty{display:none}
-@media(max-width:340px){.coach-prompts{grid-template-columns:1fr}}
+.coach-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:360px){.coach-topic>.ui-icon{display:none}.coach-topic-icon{width:28px;height:28px}.coach-topic{gap:var(--s4);padding:var(--s8) var(--s4)}}
+@media(max-height:500px){dialog.coach-dialog{bottom:var(--s8);max-height:calc(100dvh - 16px)}}
+dialog.coach-dialog:has(textarea:focus){bottom:max(var(--s8),env(safe-area-inset-bottom));max-height:calc(100dvh - 24px)}

@@ -157,3 +157,12 @@ Switch off optional progress and verify a fresh conversation. Try a focus
 timer suggestion and verify the duration is offered for review. Close the
 chat, reopen, and verify there is no transcript. Test the fallback offline.
 No migrations, authentication changes, or additional paid services are needed.
+
+### v2.12.1 corner help UI
+The signed-in shell renders one Arc Buddy launcher above the bottom tabs.
+The topic menu is local and works without inference; fixed guidance is marked
+as LifeArc guide and links to existing reviewable actions. The custom question
+composer reveals the AI consent and optional progress choice only when needed.
+A separate voice update still opens the existing local draft interface.
+Closing or choosing New chat clears the conversation and consent. No auth,
+API, model, rate-limit, squad or database changes were required.
