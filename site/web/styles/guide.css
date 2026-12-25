@@ -1,0 +1,30 @@
+/* Original, compact coaching and journey surface; uses the existing design tokens. */
+.guide-card{display:grid;gap:var(--s12);padding:var(--s16);margin:0 0 var(--s16);background:var(--panel);border:1px solid var(--surface-line);border-radius:var(--r16);color:var(--text)}
+.guide-card-top{display:flex;align-items:center;gap:var(--s12);min-width:0}
+.guide-symbol{width:48px;height:48px;display:grid;place-items:center;flex:none;background:var(--success-bg);color:var(--success);border-radius:var(--r16)}
+.guide-symbol .ui-icon{width:26px;height:26px}
+.guide-card h2,.guide-message h3{font-size:var(--f20);line-height:1.25;margin:0;font-weight:600}
+.guide-card p,.guide-message p{font-size:var(--f14);color:var(--muted);margin:var(--s4) 0 0;line-height:1.5}
+.guide-steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--s4)}
+.guide-steps span{display:grid;place-items:center;height:8px;background:var(--panel2);border-radius:var(--r8);overflow:hidden}
+.guide-steps span.done{background:var(--success);color:var(--success-bg)}
+.guide-steps span.current{background:var(--accent)}
+.guide-steps .ui-icon{width:8px;height:8px}
+.guide-card-meta{display:flex;justify-content:space-between;gap:var(--s8);color:var(--muted);font-size:var(--f12)}
+.guide-card-actions,.guide-completion{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--s8)}
+.guide-card-actions button,.guide-completion button{min-height:var(--tap);white-space:normal;word-break:normal;overflow-wrap:normal;padding:var(--s8);font-size:var(--f14)}
+.guide-body{display:grid;gap:var(--s16)}
+.guide-body p{line-height:1.5;margin:0}
+.guide-step-label{font-size:var(--f14);color:var(--muted)}
+.guide-message{display:grid;gap:var(--s8);padding:var(--s16);background:var(--panel2);border:1px solid var(--surface-line);border-radius:var(--r16)}
+.guide-action-box{display:grid;gap:var(--s4);padding:var(--s12);background:var(--panel);border:1px solid var(--surface-line);border-left:4px solid var(--success);border-radius:var(--r8)}
+.guide-action-box span,.guide-action-box small,.guide-note{font-size:var(--f12);color:var(--muted);line-height:1.5}
+.guide-action-box strong{font-size:var(--f16);font-weight:600;overflow-wrap:anywhere}
+.guide-cues,.guide-barriers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s8);border:0;margin:0;padding:0;min-width:0}
+.guide-cues legend{margin-bottom:var(--s8);font-size:var(--f14)}
+.guide-cues button,.guide-barriers button{display:flex;align-items:center;justify-content:center;gap:var(--s4);min-height:var(--tap);white-space:normal;word-break:normal;overflow-wrap:normal;font-size:var(--f14);padding:var(--s8)}
+.guide-barriers button .ui-icon{width:18px;height:18px;flex:none}
+.guide-cues [aria-pressed=true],.guide-barriers [aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--panel2)}
+.guide-status{font-size:var(--f14);color:var(--accent)}
+.guide-status:empty{display:none}
+@media(max-width:340px){.guide-card-actions,.guide-completion,.guide-cues,.guide-barriers{grid-template-columns:1fr}}

@@ -175,3 +175,20 @@ promise lock-screen audio. Crew's daily photo ritual shows sent statuses,
 mutual friendship streaks and a five-day consistency target (the user and
 at least one friend send a photo on each counted day), plus three positive
 reactions. Older Crew actions remain under More crew activities.
+# Guided starter journey
+
+Today and the Week view in Progress show a compact Start small card, with seven
+session markers and an always-available I’m stuck action. The journey uses
+existing focus preferences to suggest a two-minute action, then introduces
+habit cues, friction reduction, focused work, recovery, reflection and repeatable
+habits. There is one self-reported session per IST date; missed dates do not
+reset progress. The journey never adds XP or marks a win, habit or calendar day.
+The adjustable focus timer opens prefilled without replacing an active timer.
+Habit creation explicitly opens the existing editable private habit form.
+Optional synthetic speech reads only the authored coaching text; no AI API,
+microphone permission or extra dependency is used. The guide is general
+wellbeing support, not treatment. Journey history is device-local, reset and
+export aware, and cleared with account changes/sign-out by the existing pilot
+storage boundary. Existing cloud-synced habits, reminder settings and other
+features retain their original behaviour.
+

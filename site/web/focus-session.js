@@ -113,9 +113,13 @@ if(typeof document!=='undefined'){
 }
 
 // Pre-fill the adjustable focus form; never discard an active timer.
-export function openRoutineFocus(name){
+export function openRoutineFocus(name,minutes){
  openDialog();
  if(state()||!dialog?.open)return;
  const input=dialog.querySelector('[name=action][value=custom]');
  if(input){input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));dialog.querySelector('[name=taskName]').value=String(name).slice(0,60)}
+ if(validFocusMinutes(minutes)){
+  const duration=dialog.querySelector('[name=minutes]');
+  if(duration){duration.value=String(minutes);duration.dispatchEvent(new Event('input',{bubbles:true}))}
+ }
 }
