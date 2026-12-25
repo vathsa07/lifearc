@@ -26,6 +26,7 @@ async function coachAPI(req,env,url){
  if(!uid||!req.headers.get('oai-authenticated-user-email'))return err('Sign in to use Arc Buddy.',401);
  if(!env.DB)return err('Storage unavailable.',503);
  if(await one(env.DB,'SELECT 1 FROM progress_bans WHERE uid=?',uid))return err('Account suspended.',403);
+ if(url.pathname==='/api/coach/transcribe')return coachTranscribe(req,env,url,uid);
  if(url.pathname!=='/api/coach/chat')return err('Not found.',404);
  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||!req.headers.get('Content-Type')?.startsWith('application/json'))return err('Same-origin JSON required.',403);
  const b=await coachRead(req);
@@ -56,4 +57,31 @@ async function coachAPI(req,env,url){
   // Never log an exception containing submitted text or provider output.
   return coachFallback(docs,'unavailable');
  }
+}
+
+// Same auth, ban, account-deletion and rate gate as chat. The only accepted input is
+// explicitly consented, 12-second mono WAV; the clip is never persisted or logged.
+async function coachReadVoice(req){
+ if(!req.body||Number(req.headers.get('Content-Length')||0)>VOICE_MAX_WAV_BYTES)return null;
+ const reader=req.body.getReader(),buffer=new Uint8Array(VOICE_MAX_WAV_BYTES);let size=0;
+ try{
+  while(true){const part=await reader.read();if(part.done)break;if(size+part.value.length>buffer.length){await reader.cancel();return null}buffer.set(part.value,size);size+=part.value.length}
+  const bytes=buffer.subarray(0,size);return validVoiceWav(bytes)?bytes:null
+ }catch{return null}
+}
+function coachAudioBase64(bytes){
+ if(typeof bytes.toBase64==='function')return bytes.toBase64();
+ // Each chunk is divisible by 3, so concatenated encodings remain valid.
+ let out='';for(let i=0;i<bytes.length;i+=24576)out+=btoa(String.fromCharCode(...bytes.subarray(i,i+24576)));return out
+}
+async function coachTranscribe(req,env,url,uid){
+ if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('Content-Type')!=='audio/wav'||req.headers.get('X-LifeArc-Voice-Consent')!=='yes')return err('Same-origin audio and consent required.',403);
+ if(!env.AI?.run||!env.COACH_RATE?.limit)return err('Voice service unavailable.',503);
+ const wav=await coachReadVoice(req);if(!wav)return err('Record a short supported voice clip.',400);
+ try{
+  if(!(await env.COACH_RATE.limit({key:uid})).success)return err('Voice service busy. Try again in a minute.',429);
+  const result=await env.AI.run(VOICE_MODEL,{audio:coachAudioBase64(wav),task:'transcribe',language:'en',vad_filter:true,condition_on_previous_text:false});
+  const transcript=typeof result?.text==='string'?result.text.trim().replace(/\s+/g,' ').slice(0,420):'';
+  return transcript?coachJson({transcript}):err('No speech detected.',422);
+ }catch{return err('Voice service unavailable.',503)}
 }

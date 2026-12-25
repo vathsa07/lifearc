@@ -166,3 +166,17 @@ composer reveals the AI consent and optional progress choice only when needed.
 A separate voice update still opens the existing local draft interface.
 Closing or choosing New chat clears the conversation and consent. No auth,
 API, model, rate-limit, squad or database changes were required.
+
+### v2.12.2 reliable voice updates
+Arc Buddy's private voice-update screen records up to 12 seconds using
+MediaRecorder, normalizes the capture locally to mono 16 kHz PCM WAV, releases
+the microphone, and sends only after the explicit Transcribe tap. The
+`/api/coach/transcribe` endpoint requires the existing signed-in session,
+same-origin request, voice-consent header, validated capped audio and the
+existing coach rate limiter. It calls `@cf/openai/whisper-large-v3-turbo` through
+the already-configured Workers AI binding. No audio file or transcript is
+persisted, logged or automatically saved as a life update. The result is text
+for the existing reviewable draft flow. Free-plan AI usage is shared with chat;
+if the binding, quota, network or microphone is unavailable, use the
+existing browser voice recognition or phone keyboard dictation. Test on a
+physical iPhone and Android device with actual microphone permission and live AI.

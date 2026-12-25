@@ -31,3 +31,14 @@
 @keyframes arc-speak{from{transform:scaleY(.5)}to{transform:scaleY(1)}}
 .assistant-dialog.listening [data-assistant=mic]{border-color:var(--success);color:var(--success)}
 @media(prefers-reduced-motion:reduce){.arc-buddy-face i,.assistant-dialog.listening .arc-buddy-face b{animation:none}}
+/* Private speech capture: obvious record/stop and an explicit transcription step. */
+.assistant-transcribe-actions{display:flex;gap:var(--s8);margin-top:var(--s8)}
+.assistant-transcribe-actions button{flex:1;min-height:var(--tap);display:flex;align-items:center;justify-content:center;gap:var(--s4)}
+.assistant-transcribe-actions button[hidden],.assistant-browser[hidden],.assistant-preview[hidden]{display:none!important}
+.assistant-browser{min-height:var(--tap);padding:var(--s8) 0;color:var(--accent);text-align:left}
+.assistant-privacy a{color:var(--accent)}
+.assistant-status:empty,.assistant-transcribe-actions:has(button[hidden]+button[hidden]){display:none}
+.assistant-head button{min-width:var(--tap);min-height:var(--tap);flex:none}
+.assistant-examples button{white-space:normal;overflow-wrap:break-word}
+
+.assistant-browser[hidden]+.assistant-browser-note{display:none}

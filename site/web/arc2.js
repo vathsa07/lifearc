@@ -6,6 +6,7 @@ import {featureEnabled,experienceFocus} from './experience.js';
 import {configureFocusSession,focusSessionCard,clearFocusSession,focusSessionExport} from './focus-session.js';
 import {clearGuide,guideExport} from './guided.js';
 import {closeCoachChat} from './coach-chat.js';
+import {closeAssistantUpdates} from './assistant.js';
 import {progressDays} from './experience-rules.js';
 import {ARC_COPY,ARC_ROOMS,ARC_ITEMS,arcEntries,arcDay,arcNext,arcMilestone,ARC_EVOLUTIONS,arcEvolution,arcNextEvolution,arcSeasonRecords,ARC_PALETTES,arcPaletteOwned} from './arc-rules.js';
 import {communityEntry} from './community.js';
@@ -63,8 +64,8 @@ export async function refreshArc(){const n=++refreshId;try{const value=await req
   const uid=document.querySelector('meta[name="lifearc-account"]')?.content;
   if(!value.signedIn||!await accountPageMatches(uid,value.account)){location.reload();return null}
   if(n!==refreshId)return;
- }if(remote?.account!==value.account){clearInstants();if(remote?.account){closeCoachChat();clearFocusSession();clearGuide()}lastPhoto=null;circleData=null;accountData=null;seasonNotice='';selection='';selectedRoom='penthouse';}remote=value;network='ready';update();return value}catch{if(n!==refreshId)return;network='offline';update();return null}}
-export function clearArcLocal(){closeCoachChat();clearGuide();clearFocusSession();for(const k of Object.keys(localStorage))if(k.startsWith('lifearc.arc2.'))localStorage.removeItem(k);lastPhoto=null;selection='';selectedRoom='penthouse';update()}
+ }if(remote?.account!==value.account){clearInstants();if(remote?.account){closeCoachChat();closeAssistantUpdates();clearFocusSession();clearGuide()}lastPhoto=null;circleData=null;accountData=null;seasonNotice='';selection='';selectedRoom='penthouse';}remote=value;network='ready';update();return value}catch{if(n!==refreshId)return;network='offline';update();return null}}
+export function clearArcLocal(){closeCoachChat();closeAssistantUpdates();clearGuide();clearFocusSession();for(const k of Object.keys(localStorage))if(k.startsWith('lifearc.arc2.'))localStorage.removeItem(k);lastPhoto=null;selection='';selectedRoom='penthouse';update()}
 export function arcExport(){return {guidedJourney:guideExport(),focusSession:focusSessionExport(),scratchDays:scratchDays(),wins:entries().map(({day,category})=>({day,category})),home:decorations(),lighting:roomStyles(),mode:signed()?'account':'device'}}
 function meter(n,next){const max=next?.cost||Math.max(n,90);return '<div class="arc2-track" role="progressbar" aria-label=tr("character.unlockProgress") aria-valuemin="0" aria-valuemax="'+max+'" aria-valuenow="'+Math.min(n,max)+'"><span style="width:'+Math.min(100,n/max*100)+'%"></span></div>'}
 const levelLabel=x=>tr('character.level',{number:ARC_EVOLUTIONS.indexOf(x)+1});
@@ -170,7 +171,7 @@ async function confirmBlock(id){submitting=true;try{await blockArcAccount('circl
 async function deleteAccount(form){
  const f=new FormData(form);if(f.get('confirm')!=='DELETE'){msg(tr("today.type_delete_exactly"));return}
  submitting=true;const btn=form.querySelector('[type=submit]');btn.disabled=true;
- try{const old=remote?.account;await accountRequest('delete',{confirm:'DELETE'});analyticsSetConsent(false);if(old){try{localStorage.removeItem("lifearc.arc2.decor."+old);localStorage.removeItem("lifearc.arc2.styles."+old)}catch{}}lastPhoto=null;circleData=null;accountData=null;closeCoachChat();clearGuide();clearFocusSession();clearLifeCache();remote=null;network='loading';submitting=false;await refreshArc();refreshProgress();show(tr("today.lifearc_data_deleted"),("<p>"+tr("today.your_synced_lifearc_profile_habits_goals_check")+"</p>")+button(tr("today.done"),'close','arc2-primary'))}
+ try{const old=remote?.account;await accountRequest('delete',{confirm:'DELETE'});analyticsSetConsent(false);if(old){try{localStorage.removeItem("lifearc.arc2.decor."+old);localStorage.removeItem("lifearc.arc2.styles."+old)}catch{}}lastPhoto=null;circleData=null;accountData=null;closeCoachChat();closeAssistantUpdates();clearGuide();clearFocusSession();clearLifeCache();remote=null;network='loading';submitting=false;await refreshArc();refreshProgress();show(tr("today.lifearc_data_deleted"),("<p>"+tr("today.your_synced_lifearc_profile_habits_goals_check")+"</p>")+button(tr("today.done"),'close','arc2-primary'))}
  catch(ex){submitting=false;msg(ex.message);btn.disabled=false}
 }
 async function handle(ev){const b=ev.target.closest('[data-arc-action]');if(!b||submitting)return;ev.preventDefault();const a=b.dataset.arcAction,v=b.dataset.value;

@@ -2,7 +2,8 @@ import {t} from './copy/index.js';
 import {parseAssistant} from './assistant-rules.js';
 import {icon} from './components/icons.js';
 import {openCoachChat} from './coach-chat.js';
-let dlg=null,recognition=null,session=0,draft=null,openDraft=()=>{};
+import {VOICE_SECONDS,VOICE_MAX_CAPTURE_BYTES,voiceWav} from './voice-rules.js';
+let dlg=null,recognition=null,recorder=null,stream=null,recordTimer=null,requestAbort=null,wav=null,phase='idle',session=0,draft=null,openDraft=()=>{};
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mascot=(large=false)=>'<span class="arc-buddy'+(large?' arc-buddy-large':'')+'" aria-hidden="true"><span class="arc-buddy-antenna"></span><span class="arc-buddy-face"><i></i><i></i><b></b></span></span>';
 export function configureAssistant(open){openDraft=open}
@@ -10,50 +11,152 @@ export function assistantCard(){return '<button type="button" class="assistant-l
 // The shared authenticated shell owns a single launcher; the legacy card remains available.
 export function assistantLauncher(){return '<button type="button" class="coach-fab" data-assistant="open" aria-haspopup="dialog" aria-label="'+escape(t('coach.launch'))+'" title="'+escape(t('coach.launch'))+'">'+mascot()+'<span class="coach-fab-label">'+escape(t('coach.shortName'))+'</span></button>'}
 export function openAssistantUpdates(){open()}
+export function closeAssistantUpdates(){close()}
 const examples=['assistant.exampleExpense','assistant.exampleMood','assistant.exampleHabit','assistant.exampleGoal'];
 const speech=()=>globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition;
-function stop(){session++;if(recognition){try{recognition.abort()}catch{}recognition=null}}
+const audioContext=()=>globalThis.AudioContext||globalThis.webkitAudioContext;
+const canCapture=()=>!!(globalThis.navigator?.mediaDevices?.getUserMedia&&globalThis.MediaRecorder&&audioContext());
+const tr=(k,p)=>t('assistant.'+k,p);
+function pageMatches(){
+ if(document.documentElement.dataset.lifearcAuth!=='google')return true;
+ try{const uid=document.querySelector('meta[name="lifearc-account"]')?.content;return !!uid&&uid===localStorage.getItem('lifearc.cloudflare.account')}catch{return false}
+}
+function active(id){return id===session&&!!dlg?.open&&pageMatches()}
+function releaseMic(){if(stream){stream.getTracks().forEach(track=>track.stop());stream=null}}
+function clearTimer(){clearTimeout(recordTimer);recordTimer=null}
+function stop(){
+ session++;clearTimer();if(requestAbort){requestAbort.abort();requestAbort=null}
+ if(recognition){try{recognition.abort()}catch{}recognition=null}
+ if(recorder){const r=recorder;recorder=null;try{if(r.state!=='inactive')r.stop()}catch{}}
+ releaseMic();wav=null;phase='idle';paintVoice()
+}
 function close(){stop();draft=null;if(dlg?.open)dlg.close();if(dlg)dlg.innerHTML=''}
-function status(text){const el=dlg?.querySelector('.assistant-status');if(el)el.textContent=text}
-function setListening(on){if(!dlg)return;dlg.classList.toggle('listening',on);const b=dlg.querySelector('[data-assistant=mic]');if(b){b.setAttribute('aria-pressed',String(on));b.querySelector('span').textContent=t(on?'assistant.stop':'assistant.speak')}}
+function status(key,params){const el=dlg?.querySelector('.assistant-status');if(el)el.textContent=key?tr(key,params):''}
+function paintVoice(){
+ if(!dlg)return;
+ dlg.classList.toggle('listening',phase==='recording'||phase==='browser');
+ const mic=dlg.querySelector('[data-assistant=mic]'),browser=dlg.querySelector('[data-assistant=browser]'),transcribe=dlg.querySelector('[data-assistant=transcribe]'),discard=dlg.querySelector('[data-assistant=discard]'),prepareButton=dlg.querySelector('[data-assistant-prepare]');
+ const busy=['requesting','processing','transcribing'].includes(phase);
+ if(mic){mic.disabled=busy||(!canCapture()&&!speech())||(canCapture()&&phase==='browser');mic.setAttribute('aria-pressed',String(phase==='recording'||(!canCapture()&&phase==='browser')));mic.querySelector('span').textContent=tr(canCapture()?(phase==='recording'?'stopRecording':phase==='ready'?'recordAgain':'recordVoice'):(phase==='browser'?'stop':'speak'))}
+ if(browser){browser.hidden=!canCapture()||!speech();browser.disabled=busy||phase==='recording';browser.textContent=tr(phase==='browser'?'stop':'browserVoice');browser.setAttribute('title',tr('browserPrivacy'))}
+ if(transcribe){transcribe.hidden=phase!=='ready';transcribe.disabled=busy}
+ if(discard)discard.hidden=!['requesting','recording','processing','ready','transcribing','browser'].includes(phase);
+ if(prepareButton)prepareButton.disabled=busy||phase==='browser'||phase==='recording';
+}
 function open(){
- if(!dlg){dlg=document.createElement('dialog');dlg.className='assistant-dialog';dlg.setAttribute('aria-label',t('assistant.title'));document.body.append(dlg);dlg.addEventListener('close',()=>{stop();draft=null;dlg.innerHTML=''})}
+ if(!pageMatches()){location.reload();return}
+ if(!dlg){
+  dlg=document.createElement('dialog');dlg.className='assistant-dialog';dlg.setAttribute('aria-label',tr('title'));document.body.append(dlg);
+  dlg.addEventListener('close',()=>{if(!dlg.open){stop();draft=null;dlg.innerHTML=''}})
+ }
  stop();draft=null;
- dlg.innerHTML='<div class="assistant-head">'+mascot(true)+'<div><h2>'+t('assistant.title')+'</h2><small>'+t('assistant.subtitle')+'</small></div><button type="button" class="iconbtn" data-assistant="close" aria-label="'+t('common.close')+'">×</button></div><p>'+t('assistant.prompt')+'</p><form class="assistant-form"><label class="field">'+t('assistant.updateLabel')+'<textarea name="update" rows="3" maxlength="420" placeholder="'+escape(t('assistant.exampleExpense'))+'"></textarea></label><div class="assistant-buttons"><button type="button" class="secondary" data-assistant="mic" aria-pressed="false">'+icon('Mic')+'<span>'+t('assistant.speak')+'</span></button><button class="primary" type="submit">'+t('assistant.prepare')+'</button></div></form><p class="assistant-privacy">'+t(speech()?'assistant.voicePrivacy':'assistant.voiceUnavailable')+'</p><p class="assistant-status" role="status"></p><div class="assistant-preview" hidden></div><div class="assistant-examples"><strong>'+t('assistant.try')+'</strong>'+examples.map((key,i)=>'<button class="secondary" type="button" data-assistant="example" data-index="'+i+'">'+escape(t(key))+'</button>').join('')+'</div>';
- if(!dlg.open)dlg.showModal();
- if(!speech())dlg.querySelector('[data-assistant=mic]').disabled=true;
+ dlg.innerHTML='<div class="assistant-head">'+mascot(true)+'<div><h2>'+tr('title')+'</h2><small>'+tr('subtitle')+'</small></div><button type="button" class="iconbtn" data-assistant="close" autofocus aria-label="'+t('common.close')+'">'+icon('X')+'</button></div><form class="assistant-form"><label class="field">'+tr('updateLabel')+'<textarea name="update" rows="3" maxlength="420" placeholder="'+escape(tr('exampleExpense'))+'"></textarea></label><div class="assistant-buttons"><button type="button" class="secondary assistant-record" data-assistant="mic" aria-pressed="false">'+icon('Mic')+'<span>'+tr('recordVoice')+'</span></button><button data-assistant-prepare class="primary" type="submit">'+tr('prepare')+'</button></div><div class="assistant-transcribe-actions"><button type="button" class="primary" data-assistant="transcribe" hidden>'+icon('ArrowRight')+tr('transcribe')+'</button><button type="button" class="secondary" data-assistant="discard" hidden>'+tr('discardVoice')+'</button></div></form><p class="assistant-status" role="status" aria-live="polite"></p><p class="assistant-privacy">'+tr(canCapture()?'recordPrivacy':speech()?'voicePrivacy':'voiceUnsupported')+' <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noopener noreferrer">'+t('coach.providerPrivacy')+'</a></p><button type="button" class="plain assistant-browser" data-assistant="browser" hidden>'+tr('browserVoice')+'</button><p class="assistant-browser-note assistant-privacy">'+tr('browserPrivacy')+'</p><p class="assistant-privacy">'+tr('keyboardVoice')+'</p><div class="assistant-preview" hidden></div><div class="assistant-examples"><strong>'+tr('try')+'</strong>'+examples.map((key,i)=>'<button class="secondary" type="button" data-assistant="example" data-index="'+i+'">'+escape(t(key))+'</button>').join('')+'</div>';
+ if(!dlg.open)dlg.showModal();paintVoice();
  dlg.querySelector('form').addEventListener('submit',ev=>{ev.preventDefault();ev.stopPropagation();prepare()});
- dlg.querySelector('textarea').addEventListener('input',()=>{draft=null;dlg.querySelector('.assistant-preview').hidden=true;status('')});
+ dlg.querySelector('textarea').addEventListener('input',()=>{draft=null;dlg.querySelector('.assistant-preview').hidden=true;if(phase==='idle')status('')});
 }
 function prepare(){
- stop();setListening(false);
+ if(!dlg?.open||!pageMatches())return;
+ stop();
  const value=dlg.querySelector('textarea').value;draft=parseAssistant(value);
  const root=dlg.querySelector('.assistant-preview');root.hidden=!draft;
- if(!draft){status(t('assistant.notUnderstood'));return}
+ if(!draft){status('notUnderstood');return}
  status('');
  const labels={expense:'assistant.expense',income:'assistant.income',checkin:'assistant.checkin',habit:'assistant.habit',goal:'assistant.goal',win:'assistant.win',habits:'assistant.openHabits',goals:'assistant.openGoals',money:'assistant.openMoney'};
  const detail=draft.amount?'₹'+escape(draft.amount)+(draft.category?' · '+escape(draft.category):''):draft.name?escape(draft.name):draft.type==='checkin'?escape(draft.note):'';
- root.innerHTML='<strong>'+t(labels[draft.type])+'</strong>'+(detail?'<p>'+detail+'</p>':'')+'<p>'+t('assistant.reviewHelp')+'</p><button type="button" class="primary" data-assistant="review">'+t('assistant.review')+'</button>';
+ root.innerHTML='<strong>'+t(labels[draft.type])+'</strong>'+(detail?'<p>'+detail+'</p>':'')+'<p>'+tr('reviewHelp')+'</p><button type="button" class="primary" data-assistant="review">'+tr('review')+'</button>';
 }
-function listen(){
- if(recognition){stop();setListening(false);status(t('assistant.stopped'));return}
- const Speech=speech();if(!Speech){status(t('assistant.voiceUnavailable'));return}
- const thisSession=++session;
+function transcript(value){
+ const text=String(value||'').trim().slice(0,420);if(!text){status('voiceNoSpeech');return}
+ dlg.querySelector('textarea').value=text;draft=null;dlg.querySelector('.assistant-preview').hidden=true;status('transcribed')
+}
+function micError(err){
+ const name=err?.name||err;
+ return ['NotAllowedError','SecurityError','not-allowed','service-not-allowed'].includes(name)?'micDenied':['NotFoundError','DevicesNotFoundError','audio-capture'].includes(name)?'micMissing':['NotReadableError','TrackStartError'].includes(name)?'micBusy':name==='no-speech'?'voiceNoSpeech':name==='network'?'voiceNetwork':'voiceRecordingError'
+}
+async function convertClip(blob){
+ const Ctx=audioContext(),ctx=new Ctx();
+ try{
+  const decoded=await ctx.decodeAudioData(await blob.arrayBuffer());
+  const channels=Array.from({length:decoded.numberOfChannels},(_,i)=>decoded.getChannelData(i));
+  return voiceWav(channels,decoded.sampleRate)
+ }finally{try{await ctx.close()}catch{}}
+}
+function stopRecording(){
+ if(recorder?.state==='recording'){
+  clearTimer();phase='processing';paintVoice();status('processingVoice');
+  try{recorder.stop()}catch{stop();status('voiceRecordingError')}
+ }
+}
+async function record(){
+ if(phase==='recording'){stopRecording();return}
+ if(!canCapture()){if(speech())listenBrowser();else status('voiceUnsupported');return}
+ if(!['idle','ready'].includes(phase)||!pageMatches())return;
+ stop();const id=session;phase='requesting';paintVoice();status('recordRequest');
+ try{
+  const captured=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true},video:false});
+  if(!active(id)||document.hidden){captured.getTracks().forEach(track=>track.stop());if(active(id)){stop();status('recordDiscarded')}return}
+  stream=captured;
+  const mime=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'].find(x=>MediaRecorder.isTypeSupported?.(x));
+  let r;try{r=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000})}catch{r=new MediaRecorder(stream)}
+  recorder=r;const parts=[];let size=0;
+  r.ondataavailable=ev=>{if(!active(id)||!ev.data?.size)return;size+=ev.data.size;if(size>VOICE_MAX_CAPTURE_BYTES){stop();status('voiceRecordingError');return}parts.push(ev.data)};
+  r.onerror=()=>{if(active(id)){stop();status('voiceRecordingError')}};
+  r.onstop=async()=>{
+   if(!active(id))return;clearTimer();recorder=null;releaseMic();phase='processing';paintVoice();status('processingVoice');
+   try{
+    const clip=new Blob(parts,{type:r.mimeType||parts[0]?.type||''});if(!clip.size)throw Error('empty');
+    const converted=await convertClip(clip);if(!active(id))return;
+    if(!converted){stop();status('voiceNoSpeech');return}
+    wav=converted;phase='ready';paintVoice();status('clipReady')
+   }catch{if(active(id)){stop();status('voiceRecordingError')}}
+  };
+  r.start();phase='recording';paintVoice();status('recording',{count:VOICE_SECONDS});recordTimer=setTimeout(()=>{if(active(id))stopRecording()},VOICE_SECONDS*1000);
+ }catch(err){if(active(id)){stop();status(micError(err))}}
+}
+async function transcribeRecording(){
+ if(phase!=='ready'||!wav||!pageMatches())return;
+ const id=session,abort=new AbortController();requestAbort=abort;phase='transcribing';paintVoice();status('transcribing');
+ const timeout=setTimeout(()=>abort.abort(),30000);
+ try{
+  const res=await fetch('/api/coach/transcribe',{method:'POST',headers:{'Content-Type':'audio/wav','X-LifeArc-Voice-Consent':'yes'},credentials:'same-origin',cache:'no-store',signal:abort.signal,body:wav});
+  if(!active(id))return;
+  if(!res.ok){phase='ready';paintVoice();status(res.status===429?'voiceServiceBusy':res.status===422?'voiceNoSpeech':'voiceServiceError');return}
+  const result=await res.json();if(!active(id))return;
+  if(typeof result.transcript!=='string'||!result.transcript.trim())throw Error('no transcript');
+  stop();transcript(result.transcript)
+ }catch{if(active(id)){phase='ready';paintVoice();status('voiceServiceError')}}
+ finally{clearTimeout(timeout);if(requestAbort===abort)requestAbort=null}
+}
+function listenBrowser(){
+ if(phase==='browser'&&recognition){
+  // stop() collects the last spoken phrase; abort() would discard it.
+  try{recognition.stop();status('processingVoice')}catch{stop();status('voiceRecordingError')}return
+ }
+ if(!speech()||!['idle','ready'].includes(phase)){status('voiceUnavailable');return}
+ stop();const id=session,Speech=speech();phase='browser';paintVoice();status('recordRequest');let received=false,error=false;
  try{
   const r=new Speech();recognition=r;r.lang='en-IN';r.continuous=false;r.interimResults=false;r.maxAlternatives=1;
-  r.onstart=()=>{if(thisSession===session){setListening(true);status(t('assistant.listening'))}};
-  r.onresult=ev=>{if(thisSession!==session||!dlg?.open)return;const transcript=String(ev.results?.[0]?.[0]?.transcript||'').trim();if(transcript){const input=dlg.querySelector('textarea');input.value=transcript.slice(0,420);draft=null;dlg.querySelector('.assistant-preview').hidden=true;status(t('assistant.transcribed'))}};
-  r.onerror=()=>{if(thisSession===session)status(t('assistant.voiceError'))};
-  r.onend=()=>{if(thisSession===session){recognition=null;setListening(false)}};
-  r.start();
- }catch{recognition=null;setListening(false);status(t('assistant.voiceError'))}
+  r.onstart=()=>{if(active(id)){status('listening');clearTimer();recordTimer=setTimeout(()=>{if(active(id))try{r.stop()}catch{stop();status('voiceListeningEnded')}},VOICE_SECONDS*1000)}};
+  r.onresult=ev=>{if(active(id)){const value=Array.from(ev.results||[]).map(x=>x?.[0]?.transcript||'').join(' ').trim();if(value){received=true;transcript(value)}}};
+  r.onerror=ev=>{if(active(id)){error=true;status(micError(ev.error));clearTimer();recognition=null;phase='idle';paintVoice()}};
+  r.onend=()=>{if(active(id)){clearTimer();recognition=null;phase='idle';paintVoice();if(!received&&!error)status('voiceListeningEnded')}};
+  recordTimer=setTimeout(()=>{if(active(id)&&recognition===r){stop();status('voiceListeningEnded')}},8000);r.start()
+ }catch(err){if(active(id)){stop();status(micError(err))}}
 }
-document.addEventListener('click',ev=>{
- const b=ev.target.closest('[data-assistant]');if(!b)return;
- if(b.dataset.assistant==='open')openCoachChat();
- else if(b.dataset.assistant==='updates')open();
- else if(b.dataset.assistant==='close')close();
- else if(b.dataset.assistant==='mic')listen();
- else if(b.dataset.assistant==='example'){const key=examples[Number(b.dataset.index)];if(!key)return;dlg.querySelector('textarea').value=t(key);prepare()}
- else if(b.dataset.assistant==='review'&&draft){const command=draft;close();openDraft(command)}
-});
+if(typeof document!=='undefined'){
+ document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-assistant]');if(!b)return;
+  const action=b.dataset.assistant;if(action==='open'){openCoachChat();return}if(action==='updates'){open();return}if(!dlg?.open)return;
+  if(action==='close'){close();return}
+  if(!pageMatches()){close();location.reload();return}
+  if(action==='mic')record();
+  else if(action==='browser')listenBrowser();
+  else if(action==='transcribe')transcribeRecording();
+  else if(action==='discard'){stop();status('recordDiscarded')}
+  else if(action==='example'){const key=examples[Number(b.dataset.index)];if(!key)return;dlg.querySelector('textarea').value=t(key);prepare()}
+  else if(action==='review'&&draft){const command=draft;close();openDraft(command)}
+ });
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&dlg?.open&&['recording','browser'].includes(phase)){stop();status('recordDiscarded')}});
+ globalThis.addEventListener?.('storage',event=>{if(event.key==='lifearc.cloudflare.account'&&!pageMatches())close()});
+}
