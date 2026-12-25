@@ -1,11 +1,13 @@
 import {t} from './copy/index.js';
 import {parseAssistant} from './assistant-rules.js';
 import {icon} from './components/icons.js';
+import {openCoachChat} from './coach-chat.js';
 let dlg=null,recognition=null,session=0,draft=null,openDraft=()=>{};
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mascot=(large=false)=>'<span class="arc-buddy'+(large?' arc-buddy-large':'')+'" aria-hidden="true"><span class="arc-buddy-antenna"></span><span class="arc-buddy-face"><i></i><i></i><b></b></span></span>';
 export function configureAssistant(open){openDraft=open}
-export function assistantCard(){return '<button type="button" class="assistant-launch" data-assistant="open">'+mascot()+'<span><strong>'+t('assistant.title')+'</strong><small>'+t('assistant.cardHelp')+'</small></span><span class="assistant-mic-icon">'+icon('Mic')+'</span></button>'}
+export function assistantCard(){return '<button type="button" class="assistant-launch" data-assistant="open">'+mascot()+'<span><strong>'+t('coach.title')+'</strong><small>'+t('coach.cardHelp')+'</small></span><span class="assistant-mic-icon">'+icon('MessageCircle')+'</span></button>'}
+export function openAssistantUpdates(){open()}
 const examples=['assistant.exampleExpense','assistant.exampleMood','assistant.exampleHabit','assistant.exampleGoal'];
 const speech=()=>globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition;
 function stop(){session++;if(recognition){try{recognition.abort()}catch{}recognition=null}}
@@ -46,7 +48,8 @@ function listen(){
 }
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('[data-assistant]');if(!b)return;
- if(b.dataset.assistant==='open')open();
+ if(b.dataset.assistant==='open')openCoachChat();
+ else if(b.dataset.assistant==='updates')open();
  else if(b.dataset.assistant==='close')close();
  else if(b.dataset.assistant==='mic')listen();
  else if(b.dataset.assistant==='example'){const key=examples[Number(b.dataset.index)];if(!key)return;dlg.querySelector('textarea').value=t(key);prepare()}

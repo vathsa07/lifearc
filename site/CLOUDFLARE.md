@@ -133,3 +133,27 @@ Chrome. Cron and mobile OS delivery are best effort; native Clock remains
 the correct choice for precise wake-up alarms. Calendar export remains a
 backup. No new services, billing plans or runtime dependencies are required.
 Monitor Workers Free scheduled CPU limits and D1 usage in the pilot.
+
+### v2.12 Arc Buddy
+The generated Workers configuration binds Workers AI as `AI` and the
+per-account, approximate rate limiter as `COACH_RATE` (four requests per
+minute per location). It uses `@cf/meta/llama-3.1-8b-instruct-fast`. Keep the
+pilot on the Free plan; the account-wide daily AI allocation is shared.
+If the AI binding, response, or quota is unavailable, the app displays a
+clearly labelled knowledge-base answer instead of claiming it is generated AI.
+
+Retrieval ranks the reviewed first-party chunks in `web/coach-knowledge.js`
+with lexical relevance; no external vector database or private index is used.
+The same-origin, signed-in chat accepts consent, bounded transient conversation
+history and optional focus plus completion counts only. It never fetches
+financial data, photos, notes, or friend records. There is no persistent chat
+table, server-side transcript logging, or model tool access. Suggested actions
+must be opened and reviewed by the user. Cloudflare processes submitted text
+for inference; see the provider's data usage policy.
+
+Smoke test: sign in, open Arc Buddy on Today or Progress, consent and ask
+"How can I get started with my habits?" Check the answer mode and sources.
+Switch off optional progress and verify a fresh conversation. Try a focus
+timer suggestion and verify the duration is offered for review. Close the
+chat, reopen, and verify there is no transcript. Test the fallback offline.
+No migrations, authentication changes, or additional paid services are needed.

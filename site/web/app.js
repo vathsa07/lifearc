@@ -1,6 +1,8 @@
 import {accountProfile} from './account-profile.js';
 import {clearInstants} from './instants.js';
-import {assistantCard,configureAssistant} from './assistant.js';
+import {assistantCard,configureAssistant,openAssistantUpdates} from './assistant.js';
+import {configureCoachChat,closeCoachChat} from './coach-chat.js';
+import {openRoutineFocus} from './focus-session.js';
 import {guideCard,configureGuide,clearGuide} from './guided.js';
 import {assistantFeature} from './assistant-rules.js';
 import {startStory,storyChoose,storyScene,storyCount} from './story-rules.js';
@@ -12,7 +14,7 @@ import {FOCUS_CHOICES,mapTab} from './experience-rules.js';
 import {initExperience,resetExperience,chooseFocus,experienceFocus,experiencePreferred,focusField,focusLabel,markExistingAccount,updateExperience,featureEnabled,featureList,enablePrivateTool,restoreExtras,applyFeatures,featureEarned} from './experience.js';
 import {configureShareCard} from './share-card.js';
 import {communityPage,refreshCommunity} from './community.js';
-import {personalRoutineEntry,startRoutineReminders,lifePage,lifeSelect,lifeSection,lifeAssistantDraft,refreshLife,refreshLifeSummary,lifeOnboardField,lifeFirstHabit,lifeDeviceExport,clearLifeCache} from './life-hub.js';
+import {personalRoutineEntry,coachProgressSummary,startRoutineReminders,lifePage,lifeSelect,lifeSection,lifeAssistantDraft,refreshLife,refreshLifeSummary,lifeOnboardField,lifeFirstHabit,lifeDeviceExport,clearLifeCache} from './life-hub.js';
 import {calendarPage} from './calendar.js';
 import {arcToday,arcWin,arcProgressOverview,arcHistoryPage,arcSettingsLinks,arcAccountHistory,arcCircle,arcCircleRefresh,arcExplore,arcHome,arcMe,refreshArc,arcExport,clearArcLocal,arcPaint,arcSignedIn,arcProfile,arcSaveProfile,arcDays,arcSeasonPage,arcEvolutionCard,arcWornBadge} from './arc2.js';
 import {homeCard,homePage,refreshHome} from './home.js';
@@ -126,7 +128,7 @@ function ideasToday(){
  return ("<div class=\"sectiontop today-section\"><div><h2>"+tr("common.today_s_quests")+"</h2><p class=\"muted\">")+(finished===3?tr("common.all_done_enjoy_the_rest_of_your"):tr("common.choose_a_challenge_and_earn_xp"))+'</p></div><span class="quest-count">'+finished+(tr("common.3_done")+"</span></div><div class=\"daily-track\" aria-label=\"")+finished+' of 3 quests complete">'+[0,1,2].map(i=>'<i class="'+(i<finished?'filled':'')+'"></i>').join('')+'</div><div class="questlist">'+qs.map(q=>questCard(q,s)).join('')+(!qs.length?("<div class=\"notice\">"+tr("emptyStates.common_nothing_left_today_rest_or_try_again")+"</div><button class=\"secondary\" data-action=\"restore\">"+tr("common.show_quests_again")+"</button>"):'')+'</div><div class="hidden mystery-card">'+questIcon(side)+'<div class="content"><h3>'+e(side?side.title:tr("common.mystery_mission"))+'</h3><div class="meta">'+e(side?tr("common.reward")+side.reward:tr("common.a_surprise_activity"))+'</div></div>'+(side?(done(state,side.id,date())?("<span class=\"done\">"+tr("common.done")+"</span>"):'<button class="primary" data-action="quest" data-id="'+side.id+("\">"+tr("common.start")+"</button>")):("<button class=\"primary\" data-action=\"reveal\">"+tr("common.reveal")+"</button>"))+("</div><details class=\"quiet-details\"><summary>"+tr("common.how_do_quests_work")+"</summary><p>"+tr("common.choose_a_quest_do_it_in_real")+"</p></details>");
 }
 function growth(){return growthIntro()+growthRewards()+ideasToday()}
-function todayHome(){return '<div class="ideas-home">'+growthIntro({front:true})+(nameNeedsReview?'<section class="name-review"><p>'+tr('pilotFeedback.checkAccountName')+'</p><button class="secondary" data-nav="profile">'+tr('pilotFeedback.editAccountName')+'</button></section>':'')+guideCard()+personalRoutineEntry()+ideasToday()+
+function todayHome(){return '<div class="ideas-home">'+growthIntro({front:true})+(nameNeedsReview?'<section class="name-review"><p>'+tr('pilotFeedback.checkAccountName')+'</p><button class="secondary" data-nav="profile">'+tr('pilotFeedback.editAccountName')+'</button></section>':'')+guideCard()+assistantCard()+personalRoutineEntry()+ideasToday()+
  (featureEnabled('games')?'<div class="ideas-home-tools"><button class="secondary" data-nav="games">'+tr('common.games_quests')+'</button></div>':'')+
  growthRewards()+arcToday(identity().name,avatar(),{greeting:false,showCharacter:false})+'</div>'}
 function clockCard(){
@@ -298,7 +300,7 @@ function applyServer(data){
  state=safeState(data.state);selected=state.profile.avatar;selectedPresentation=presentationOf(state.profile.characterPresentation);
  if(user)user={...user,name:state.profile.name};
 }
-function clearSession(){clearGuide();clearInstants();storySession=null;lifeSelect('week');stateRevision++;guildRevision++;user=null;state=freshState();selected=state.profile.avatar;selectedPresentation=presentationOf(state.profile.characterPresentation);serverDay=null;remoteGuild=null;guildLoaded=false;guildError='';tab='today';clearLifeCache();authMode='login';clearInterval(guildRefreshTimer);guildRefreshTimer=null;closeModal();render()}
+function clearSession(){closeCoachChat();clearGuide();clearInstants();storySession=null;lifeSelect('week');stateRevision++;guildRevision++;user=null;state=freshState();selected=state.profile.avatar;selectedPresentation=presentationOf(state.profile.characterPresentation);serverDay=null;remoteGuild=null;guildLoaded=false;guildError='';tab='today';clearLifeCache();authMode='login';clearInterval(guildRefreshTimer);guildRefreshTimer=null;closeModal();render()}
 function failure(err){if(err?.status===401&&serverMode&&user){clearSession();toast(tr("common.your_session_ended_sign_in_again"))}else toast(err?.message||tr("errors.common_network_unavailable_try_again"))}
 async function runRemote(fn,source){
  if(busy)return;busy=true;
@@ -430,7 +432,7 @@ case 'reminder':show(tr("common.reminders"),'<p>'+ (state.reminder?tr("common.pr
 case 'export':{const exportData=serverMode?{...state,timer:null,guild:null,posts:[]}:state;const blob=new Blob([JSON.stringify({...exportData,arc2:arcExport(),deviceProgress:lifeDeviceExport()},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download="lifearc-progress.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast(tr("common.personal_progress_export_prepared"));break}
 case 'logout':if(serverMode)await runRemote(async()=>{await api('/api/auth/logout',{});clearSession();toast(tr("common.signed_out"))},b);break;
 case 'reset':show(serverMode?tr("common.reset_personal_progress_2"):tr("common.delete_all_local_data"),'<p>'+(serverMode?tr("common.this_permanently_resets_your_character_progress_and"):tr("common.this_removes_your_local_profile_wins_scratchbook"))+("</p><div class=\"delete-confirm-actions\"><button class=\"secondary\" data-close>"+tr("common.cancel")+"</button><button class=\"danger-confirm\" data-action=\"confirmreset\">")+(serverMode?tr("common.reset_progress"):tr("common.delete_all_data"))+'</button></div>');break;
-case 'confirmreset':clearGuide();lifeSelect('week');storySession=null;if(serverMode){await runRemote(async()=>{await progress('reset');tab='progress';closeModal();render();toast(tr("common.personal_progress_reset"))},b)}else{state=freshState();onboardingStep=1;onboardingName='';onboardingInterests=[];try{localStorage.removeItem(KEY);clearDaily();clearWorld();clearArcLocal();clearLifeCache();resetExperience();clearCopyHints();analyticsSetConsent(false)}catch{}selected=state.profile.avatar;selectedPresentation=presentationOf(state.profile.characterPresentation);tab='progress';closeModal();render();toast(tr("common.local_data_deleted"))}break;
+case 'confirmreset':closeCoachChat();clearGuide();lifeSelect('week');storySession=null;if(serverMode){await runRemote(async()=>{await progress('reset');tab='progress';closeModal();render();toast(tr("common.personal_progress_reset"))},b)}else{state=freshState();onboardingStep=1;onboardingName='';onboardingInterests=[];try{localStorage.removeItem(KEY);clearDaily();clearWorld();clearArcLocal();clearLifeCache();resetExperience();clearCopyHints();analyticsSetConsent(false)}catch{}selected=state.profile.avatar;selectedPresentation=presentationOf(state.profile.characterPresentation);tab='progress';closeModal();render();toast(tr("common.local_data_deleted"))}break;
 case 'delete-account':if(serverMode)show(tr("common.delete_account_permanently"),("<p>"+tr("common.this_permanently_removes_your_account_personal_progress")+"</p><form id=\"delete-account-form\" class=\"stack\"><label class=\"field\">"+tr("common.current_password")+"<input type=\"password\" name=\"password\" required autocomplete=\"current-password\"></label><button class=\"primary danger\" type=\"submit\">"+tr("common.permanently_delete_my_account")+"</button><button class=\"secondary\" type=\"button\" data-close>"+tr("common.cancel")+"</button></form>"));break;
 }});
 document.addEventListener('submit',async ev=>{const form=ev.target;ev.preventDefault();if(busy)return;const data=new FormData(form),submit=form.querySelector('[type="submit"]')||form.querySelector('button:last-child');
@@ -481,6 +483,12 @@ async function reviewAssistantDraft(draft){
 }
 configureAssistant(reviewAssistantDraft);
 configureGuide({focus:experienceFocus,habit:reviewAssistantDraft});
+configureCoachChat({focus:experienceFocus,progress:coachProgressSummary,updates:openAssistantUpdates,action:draft=>{
+ if(draft.type==='focus'){openRoutineFocus(draft.name,draft.minutes);return}
+ if(draft.type==='guide'){setTab('today');document.querySelector('[data-guide="open"]')?.click();return}
+ if(draft.type==='routine'){lifeSelect('routine');setTab('plan');return}
+ reviewAssistantDraft(draft)
+}});
 async function bootAndRefresh(){await boot();if(!googlePilot)await refreshArc();if(!bootError){startRoutineReminders();refreshLifeSummary();if(new URLSearchParams(location.search).get('routine')==='1'&&state.profile.consent){lifeSelect('routine');setTab('plan')}}}
 mountDesign();bootAndRefresh();
 if(googlePilot){

@@ -3,7 +3,7 @@ import {featureEnabled} from './experience.js';
 import {LIFE_CATEGORIES,LIFE_VISIBILITY,LIFE_EXPENSES,LIFE_INCOMES,lifeDate,lifeWeek,lifeStreak,lifePlanDefault,lifeMoneyDefault,lifePlanChange,lifeMoneyChange,lifeBudget,lifeINR} from './life-rules.js';
 import {LIFE_COPY as C} from './life-copy.js';
 import {arcDay} from './arc-rules.js';
-import {routineTasks,routineDue,routineClock,routineAlertTime} from './life-rules.js';
+import {routineTasks,routineDue,routineClock,routineAlertTime,routineToday} from './life-rules.js';
 import {routineEntry,routinePage,routineForm,routineEditActions,routineCalendar} from './routine-ui.js';
 import {playReminderSound} from './phone-reminders.js';
 import {openRoutineFocus} from './focus-session.js';
@@ -21,6 +21,14 @@ async function verified(r){
  return r;
 }
 export function personalRoutineEntry(){return routineEntry(states.plan?.doc,today())}
+// Optional user-approved aggregate only; never include record names, notes or monetary values.
+export function coachProgressSummary(){
+ const d=states.plan?.doc;
+ if(!d||!['account','device'].includes(mode)||Date.now()-routineFresh>360000)return null;
+ if(google()){try{if(localStorage.getItem('lifearc.cloudflare.account')!==document.querySelector('meta[name="lifearc-account"]')?.content)return null}catch{return null}}
+ const day=today(),routine=routineToday(d,day),habits=Array.isArray(d.habits)?d.habits:[];
+ return {routineDone:routine.done,routineTotal:routine.total,habitDone:habits.filter(h=>Array.isArray(h.marks)&&h.marks.includes(day)).length,habitTotal:habits.length};
+}
 function paintRoutineEntry(){const el=document.querySelector('[data-routine-entry]');if(el)el.outerHTML=personalRoutineEntry()}
 function routineAlerts(){
  if(document.visibilityState!=='visible'||!document.querySelector('.shell')||!states.plan||!['account','device'].includes(mode)||Date.now()-routineFresh>360000)return;

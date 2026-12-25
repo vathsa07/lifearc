@@ -189,6 +189,7 @@ export default {async fetch(req,env){
  if(url.pathname==='/api/account'||url.pathname.startsWith('/api/account/'))return await accountAPI(req,env,url);
  const uid=req.headers.get('oai-authenticated-user-id');
  if(uid&&env.DB&&url.pathname.startsWith('/api/')&&!(req.method==='GET'&&url.pathname==='/api/arc')&&await one(env.DB,'SELECT 1 FROM arc_deletions WHERE uid=?',uid))return err('Account deletion is in progress. Open Me to retry cleanup.',409);
+ if(url.pathname.startsWith('/api/coach/'))return await coachAPI(req,env,url);
  if(url.pathname==='/api/community'||url.pathname.startsWith('/api/community/'))return await communityAPI(req,env,url);
  if(url.pathname.startsWith('/api/push/'))return await pushAPI(req,env,url);
  if(url.pathname.startsWith('/api/life/'))return await lifeAPI(req,env,url);
