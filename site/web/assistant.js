@@ -3,6 +3,7 @@ import {parseAssistant} from './assistant-rules.js';
 import {icon} from './components/icons.js';
 import {openCoachChat} from './coach-chat.js';
 import {VOICE_SECONDS,VOICE_MAX_CAPTURE_BYTES,voiceWav} from './voice-rules.js';
+let sendOnStop=false;
 let dlg=null,recognition=null,recorder=null,stream=null,recordTimer=null,requestAbort=null,wav=null,phase='idle',session=0,draft=null,openDraft=()=>{};
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mascot=(large=false)=>'<span class="arc-buddy'+(large?' arc-buddy-large':'')+'" aria-hidden="true"><span class="arc-buddy-antenna"></span><span class="arc-buddy-face"><i></i><i></i><b></b></span></span>';
@@ -28,7 +29,7 @@ function stop(){
  session++;clearTimer();if(requestAbort){requestAbort.abort();requestAbort=null}
  if(recognition){try{recognition.abort()}catch{}recognition=null}
  if(recorder){const r=recorder;recorder=null;try{if(r.state!=='inactive')r.stop()}catch{}}
- releaseMic();wav=null;phase='idle';paintVoice()
+ releaseMic();sendOnStop=false;wav=null;phase='idle';paintVoice()
 }
 function close(){stop();draft=null;if(dlg?.open)dlg.close();if(dlg)dlg.innerHTML=''}
 function status(key,params){const el=dlg?.querySelector('.assistant-status');if(el)el.textContent=key?tr(key,params):''}
@@ -37,7 +38,7 @@ function paintVoice(){
  dlg.classList.toggle('listening',phase==='recording'||phase==='browser');
  const mic=dlg.querySelector('[data-assistant=mic]'),browser=dlg.querySelector('[data-assistant=browser]'),transcribe=dlg.querySelector('[data-assistant=transcribe]'),discard=dlg.querySelector('[data-assistant=discard]'),prepareButton=dlg.querySelector('[data-assistant-prepare]');
  const busy=['requesting','processing','transcribing'].includes(phase);
- if(mic){mic.disabled=busy||(!canCapture()&&!speech())||(canCapture()&&phase==='browser');mic.setAttribute('aria-pressed',String(phase==='recording'||(!canCapture()&&phase==='browser')));mic.querySelector('span').textContent=tr(canCapture()?(phase==='recording'?'stopRecording':phase==='ready'?'recordAgain':'recordVoice'):(phase==='browser'?'stop':'speak'))}
+ if(mic){mic.disabled=busy||(!canCapture()&&!speech())||(canCapture()&&phase==='browser');mic.setAttribute('aria-pressed',String(phase==='recording'||(!canCapture()&&phase==='browser')));mic.querySelector('span').textContent=tr(canCapture()?(phase==='recording'?'stopTranscribe':phase==='ready'?'recordAgain':'recordVoice'):(phase==='browser'?'stop':'speak'))}
  if(browser){browser.hidden=!canCapture()||!speech();browser.disabled=busy||phase==='recording';browser.textContent=tr(phase==='browser'?'stop':'browserVoice');browser.setAttribute('title',tr('browserPrivacy'))}
  if(transcribe){transcribe.hidden=phase!=='ready';transcribe.disabled=busy}
  if(discard)discard.hidden=!['requesting','recording','processing','ready','transcribing','browser'].includes(phase);
@@ -50,7 +51,14 @@ function open(){
   dlg.addEventListener('close',()=>{if(!dlg.open){stop();draft=null;dlg.innerHTML=''}})
  }
  stop();draft=null;
- dlg.innerHTML='<div class="assistant-head">'+mascot(true)+'<div><h2>'+tr('title')+'</h2><small>'+tr('subtitle')+'</small></div><button type="button" class="iconbtn" data-assistant="close" autofocus aria-label="'+t('common.close')+'">'+icon('X')+'</button></div><form class="assistant-form"><label class="field">'+tr('updateLabel')+'<textarea name="update" rows="3" maxlength="420" placeholder="'+escape(tr('exampleExpense'))+'"></textarea></label><div class="assistant-buttons"><button type="button" class="secondary assistant-record" data-assistant="mic" aria-pressed="false">'+icon('Mic')+'<span>'+tr('recordVoice')+'</span></button><button data-assistant-prepare class="primary" type="submit">'+tr('prepare')+'</button></div><div class="assistant-transcribe-actions"><button type="button" class="primary" data-assistant="transcribe" hidden>'+icon('ArrowRight')+tr('transcribe')+'</button><button type="button" class="secondary" data-assistant="discard" hidden>'+tr('discardVoice')+'</button></div></form><p class="assistant-status" role="status" aria-live="polite"></p><div class="assistant-preview" hidden></div><p class="assistant-privacy">'+tr(canCapture()?'recordPrivacy':speech()?'voicePrivacy':'voiceUnsupported')+' <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noopener noreferrer">'+t('coach.providerPrivacy')+'</a></p><button type="button" class="plain assistant-browser" data-assistant="browser" hidden>'+tr('browserVoice')+'</button><p class="assistant-browser-note assistant-privacy">'+tr('browserPrivacy')+'</p><p class="assistant-privacy">'+tr('keyboardVoice')+'</p><button type="button" class="plain" data-assistant="ask">'+tr('askBuddy')+'</button><div class="assistant-examples"><strong>'+tr('try')+'</strong>'+examples.slice(0,5).map((key,i)=>'<button class="secondary" type="button" data-assistant="example" data-index="'+i+'">'+escape(t(key))+'</button>').join('')+'<details><summary>'+tr('moreExamples')+'</summary>'+examples.slice(5).map((key,i)=>'<button class="secondary" type="button" data-assistant="example" data-index="'+(i+5)+'">'+escape(t(key))+'</button>').join('')+'</details></div>';
+ dlg.innerHTML='<div class="assistant-head">'+mascot()+'<div><h2>'+tr('title')+'</h2></div><button type="button" class="iconbtn" data-assistant="close" autofocus aria-label="'+t('common.close')+'">'+icon('X')+'</button></div>'+
+ '<form class="assistant-form"><div class="assistant-voice-main"><button type="button" class="primary assistant-record" data-assistant="mic" aria-pressed="false">'+icon('Mic')+'<span>'+tr('recordVoice')+'</span></button><p class="assistant-privacy">'+tr(canCapture()?'recordPrivacy':speech()?'voicePrivacy':'voiceUnsupported')+'</p></div>'+
+ '<div class="assistant-transcribe-actions"><button type="button" class="primary" data-assistant="transcribe" hidden>'+icon('ArrowRight')+tr('transcribe')+'</button><button type="button" class="plain" data-assistant="discard" hidden>'+tr('discardVoice')+'</button></div>'+
+ '<div class="assistant-type-row"><label><span class="coach-sr-only">'+tr('updateLabel')+'</span><textarea name="update" rows="2" maxlength="420" placeholder="'+escape(tr('exampleExpense'))+'"></textarea></label><button data-assistant-prepare class="secondary" type="submit" aria-label="'+tr('prepare')+'" title="'+tr('prepare')+'">'+icon('ArrowRight')+'</button></div></form>'+
+ '<p class="assistant-status" role="status" aria-live="polite"></p><div class="assistant-preview" hidden></div>'+
+ '<div class="assistant-quick-links"><button type="button" class="plain" data-assistant="ask">'+tr('askBuddy')+'</button><details class="assistant-examples"><summary>'+tr('try')+'</summary>'+examples.map((key,i)=>'<button class="secondary" type="button" data-assistant="example" data-index="'+i+'">'+escape(t(key))+'</button>').join('')+'</details></div>'+
+ '<details class="assistant-options"><summary>'+tr('voiceOptions')+'</summary><button type="button" class="plain assistant-browser" data-assistant="browser" hidden>'+tr('browserVoice')+'</button><p class="assistant-browser-note assistant-privacy">'+tr('browserPrivacy')+'</p><p class="assistant-privacy">'+tr('keyboardVoice')+' <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noopener noreferrer">'+t('coach.providerPrivacy')+'</a></p></details>';
+
  if(!dlg.open)dlg.showModal();paintVoice();
  dlg.querySelector('form').addEventListener('submit',ev=>{ev.preventDefault();ev.stopPropagation();prepare()});
  dlg.querySelector('textarea').addEventListener('input',()=>{draft=null;dlg.querySelector('.assistant-preview').hidden=true;if(phase==='idle')status('')});
@@ -66,11 +74,11 @@ function renderDraft(){
  status('');
  const labels={expense:'expense',income:'income',checkin:'checkin',habit:'habit',goal:'goal',win:'win',habits:'openHabits',goals:'openGoals',money:'openMoney',budget:'budgetDraft',focus:'focusDraft',routine:'openRoutine','routine-add':'routineDraft','habit-check':'habitCheck','routine-check':'routineCheck','goal-step':'goalStep'};
  const detail=[draft.amount?'₹'+Number(draft.amount).toLocaleString('en-IN',{maximumFractionDigits:2}):'',draft.amount&&draft.category?draft.category:'',draft.name||'',draft.time||'',draft.schedule?t('routine.'+draft.schedule):'',draft.minutes?tr('timerMinutes',{count:draft.minutes}):'',draft.type==='checkin'?draft.note:''].filter(Boolean).map(escape).join(' · ');
- root.innerHTML='<strong>'+tr(labels[draft.type])+'</strong>'+(detail?'<p>'+detail+'</p>':'')+'<p>'+tr('reviewHelp')+'</p><button type="button" class="primary" data-assistant="review">'+tr('review')+'</button>';
+ root.innerHTML='<strong>'+tr(labels[draft.type])+'</strong>'+(detail?'<p>'+detail+'</p>':'')+'<button type="button" class="primary" data-assistant="review">'+tr('review')+'</button>';
 }
 function transcript(value){
  const text=String(value||'').trim().slice(0,420);if(!text){status('voiceNoSpeech');return}
- dlg.querySelector('textarea').value=text;renderDraft();if(draft)status('transcribed')
+ dlg.querySelector('textarea').value=text;renderDraft()
 }
 function micError(err){
  const name=err?.name||err;
@@ -84,17 +92,17 @@ async function convertClip(blob){
   return voiceWav(channels,decoded.sampleRate)
  }finally{try{await ctx.close()}catch{}}
 }
-function stopRecording(){
+function stopRecording(sendAfterStop=false){
  if(recorder?.state==='recording'){
-  clearTimer();phase='processing';paintVoice();status('processingVoice');
+  clearTimer();if(sendAfterStop)sendOnStop=true;phase='processing';paintVoice();status('processingVoice');
   try{recorder.stop()}catch{stop();status('voiceRecordingError')}
  }
 }
 async function record(){
- if(phase==='recording'){stopRecording();return}
+ if(phase==='recording'){stopRecording(true);return}
  if(!canCapture()){if(speech())listenBrowser();else status('voiceUnsupported');return}
  if(!['idle','ready'].includes(phase)||!pageMatches())return;
- stop();const id=session;phase='requesting';paintVoice();status('recordRequest');
+ stop();draft=null;dlg.querySelector('.assistant-preview').hidden=true;const id=session;phase='requesting';paintVoice();status('recordRequest');
  try{
   const captured=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true},video:false});
   if(!active(id)||document.hidden){captured.getTracks().forEach(track=>track.stop());if(active(id)){stop();status('recordDiscarded')}return}
@@ -110,7 +118,7 @@ async function record(){
     const clip=new Blob(parts,{type:r.mimeType||parts[0]?.type||''});if(!clip.size)throw Error('empty');
     const converted=await convertClip(clip);if(!active(id))return;
     if(!converted){stop();status('voiceNoSpeech');return}
-    wav=converted;phase='ready';paintVoice();status('clipReady')
+    wav=converted;phase='ready';paintVoice();status('clipReady');if(sendOnStop){sendOnStop=false;transcribeRecording()}
    }catch{if(active(id)){stop();status('voiceRecordingError')}}
   };
   r.start();phase='recording';paintVoice();status('recording',{count:VOICE_SECONDS});recordTimer=setTimeout(()=>{if(active(id))stopRecording()},VOICE_SECONDS*1000);
@@ -136,7 +144,7 @@ function listenBrowser(){
   try{recognition.stop();status('processingVoice')}catch{stop();status('voiceRecordingError')}return
  }
  if(!speech()||!['idle','ready'].includes(phase)){status('voiceUnavailable');return}
- stop();const id=session,Speech=speech();phase='browser';paintVoice();status('recordRequest');let received=false,error=false;
+ stop();draft=null;dlg.querySelector('.assistant-preview').hidden=true;const id=session,Speech=speech();phase='browser';paintVoice();status('recordRequest');let received=false,error=false;
  try{
   const r=new Speech();recognition=r;r.lang='en-IN';r.continuous=false;r.interimResults=false;r.maxAlternatives=1;
   r.onstart=()=>{if(active(id)){status('listening');clearTimer();recordTimer=setTimeout(()=>{if(active(id))try{r.stop()}catch{stop();status('voiceListeningEnded')}},VOICE_SECONDS*1000)}};

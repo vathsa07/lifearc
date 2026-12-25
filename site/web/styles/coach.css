@@ -54,3 +54,12 @@ dialog.coach-dialog[open]{display:flex;flex-direction:column}
 @media(max-width:360px){.coach-topic>.ui-icon{display:none}.coach-topic-icon{width:28px;height:28px}.coach-topic{gap:var(--s4);padding:var(--s8) var(--s4)}}
 @media(max-height:500px){dialog.coach-dialog{bottom:var(--s8);max-height:calc(100dvh - 16px)}}
 dialog.coach-dialog:has(textarea:focus){bottom:max(var(--s8),env(safe-area-inset-bottom));max-height:calc(100dvh - 24px)}
+
+/* Speak first, then choose a compact shortcut. Privacy remains explicit. */
+.coach-topic[data-key=voice]{grid-column:1/-1;background:var(--primary);color:var(--on-primary);min-height:56px;border-color:var(--primary)}
+.coach-topic[data-key=voice]>.ui-icon{color:inherit}
+.coach-topic[data-key=voice] .coach-topic-icon{background:transparent;color:inherit}
+.coach-topic:not([data-key=voice]){min-height:48px}
+.coach-intro h3{font-size:var(--f16)}
+.coach-privacy-detail summary{min-height:32px;color:var(--muted)}
+.coach-privacy-detail .coach-note{padding:0 0 var(--s8)}

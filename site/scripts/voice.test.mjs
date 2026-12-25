@@ -43,7 +43,7 @@ test('private voice API only accepts consented bounded audio, returns transcript
  assert.equal((await worker.fetch(request(),{...env,AI:{async run(){throw Error('quota')}}})).status,503);
  assert.equal(DB.db.prepare('SELECT count(*) AS n FROM arc_daily').get().n,0);
 });
-test('voice UI captures without transmitting, releases tracks, transcribes on tap and prepares review only',async()=>{
+test('voice UI captures locally, sends on Stop & transcribe, and prepares review only',async()=>{
  const originals=Object.fromEntries(['document','navigator','MediaRecorder','AudioContext','fetch'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
  const handlers={},dlgHandlers={},calls=[],drafts=[];let released=0,rec;
  const element=()=>({hidden:false,disabled:false,textContent:'',innerHTML:'',setAttribute(){},focus(){},querySelector(){return this.child??(this.child={textContent:''})}});
@@ -63,14 +63,18 @@ test('voice UI captures without transmitting, releases tracks, transcribes on ta
   const assistant=await import('../web/assistant.js?voice-ui-test');assistant.configureAssistant(a=>drafts.push(a));
   assistant.openAssistantUpdates();assert.equal(dialog.open,true);assert.equal(transcribe.hidden,true);
   click('mic');await wait();assert.equal(rec.state,'recording');assert.equal(calls.length,0);
-  click('mic');await wait();await wait();assert.equal(rec.state,'inactive');assert.equal(released,1);assert.equal(transcribe.hidden,false);assert.equal(calls.length,0);
-  click('transcribe');await wait();assert.equal(calls.length,1);assert.equal(calls[0].url,'/api/coach/transcribe');assert.equal(calls[0].options.headers['X-LifeArc-Voice-Consent'],'yes');assert.ok(validVoiceWav(calls[0].options.body));assert.equal(text.value,'I spent 120 rupees on lunch.');assert.match(preview.innerHTML,/Expense draft/);assert.equal(preview.hidden,false);assert.equal(drafts.length,0);
+  assert.match(mic.child.textContent,/Stop & transcribe/);
+  click('mic');await wait();await wait();assert.equal(rec.state,'inactive');assert.equal(released,1);assert.equal(transcribe.hidden,true);assert.equal(calls.length,1);assert.equal(calls[0].url,'/api/coach/transcribe');assert.equal(calls[0].options.headers['X-LifeArc-Voice-Consent'],'yes');assert.ok(validVoiceWav(calls[0].options.body));assert.equal(text.value,'I spent 120 rupees on lunch.');assert.match(preview.innerHTML,/Expense draft/);assert.equal(preview.hidden,false);assert.equal(drafts.length,0);
   form.submit({preventDefault(){},stopPropagation(){}});assert.match(preview.innerHTML,/Expense draft/);assert.equal(drafts.length,0);
   click('review');assert.equal(drafts[0].type,'expense');assert.equal(drafts[0].amount,'120');assert.equal(dialog.open,false);
   assistant.openAssistantUpdates();text.value='Remind me to study at 7 PM every day';form.submit({preventDefault(){},stopPropagation(){}});assert.match(preview.innerHTML,/New routine task/);assert.match(preview.innerHTML,/19:00/);assert.equal(drafts.length,1);click('review');assert.equal(drafts[1].type,'routine-add');assert.equal(drafts[1].time,'19:00');
   assistant.openAssistantUpdates();click('mic');await wait();click('discard');await wait();assert.equal(calls.length,1);assert.equal(rec.state,'inactive');assert.equal(transcribe.hidden,true);assert.equal(released,2);
+  // A timeout cannot upload without a new explicit tap; retry remains available.
+  const nativeTimer=globalThis.setTimeout;let timeoutStop;
+  globalThis.setTimeout=(fn,ms,...args)=>{if(ms===VOICE_SECONDS*1000){timeoutStop=fn;return 0}return nativeTimer(fn,ms,...args)};
+  try{click('mic');await wait();assert.ok(timeoutStop);timeoutStop();await wait();await wait();assert.equal(calls.length,1);assert.equal(transcribe.hidden,false);click('transcribe');await wait();assert.equal(calls.length,2);}finally{globalThis.setTimeout=nativeTimer;}
   navigator.mediaDevices.getUserMedia=async()=>{throw Object.assign(Error('denied'),{name:'NotAllowedError'})};
-  click('mic');await wait();assert.match(status.textContent,/access was denied/);assert.equal(calls.length,1);assert.equal(mic.disabled,false);
+  click('mic');await wait();assert.match(status.textContent,/access was denied/);assert.equal(calls.length,2);assert.equal(mic.disabled,false);
   assistant.closeAssistantUpdates();
  }finally{for(const [key,desc] of Object.entries(originals)){if(desc)Object.defineProperty(globalThis,key,desc);else delete globalThis[key]}}
 });
