@@ -64,9 +64,10 @@ test('voice UI captures without transmitting, releases tracks, transcribes on ta
   assistant.openAssistantUpdates();assert.equal(dialog.open,true);assert.equal(transcribe.hidden,true);
   click('mic');await wait();assert.equal(rec.state,'recording');assert.equal(calls.length,0);
   click('mic');await wait();await wait();assert.equal(rec.state,'inactive');assert.equal(released,1);assert.equal(transcribe.hidden,false);assert.equal(calls.length,0);
-  click('transcribe');await wait();assert.equal(calls.length,1);assert.equal(calls[0].url,'/api/coach/transcribe');assert.equal(calls[0].options.headers['X-LifeArc-Voice-Consent'],'yes');assert.ok(validVoiceWav(calls[0].options.body));assert.equal(text.value,'I spent 120 rupees on lunch.');assert.equal(drafts.length,0);
+  click('transcribe');await wait();assert.equal(calls.length,1);assert.equal(calls[0].url,'/api/coach/transcribe');assert.equal(calls[0].options.headers['X-LifeArc-Voice-Consent'],'yes');assert.ok(validVoiceWav(calls[0].options.body));assert.equal(text.value,'I spent 120 rupees on lunch.');assert.match(preview.innerHTML,/Expense draft/);assert.equal(preview.hidden,false);assert.equal(drafts.length,0);
   form.submit({preventDefault(){},stopPropagation(){}});assert.match(preview.innerHTML,/Expense draft/);assert.equal(drafts.length,0);
   click('review');assert.equal(drafts[0].type,'expense');assert.equal(drafts[0].amount,'120');assert.equal(dialog.open,false);
+  assistant.openAssistantUpdates();text.value='Remind me to study at 7 PM every day';form.submit({preventDefault(){},stopPropagation(){}});assert.match(preview.innerHTML,/New routine task/);assert.match(preview.innerHTML,/19:00/);assert.equal(drafts.length,1);click('review');assert.equal(drafts[1].type,'routine-add');assert.equal(drafts[1].time,'19:00');
   assistant.openAssistantUpdates();click('mic');await wait();click('discard');await wait();assert.equal(calls.length,1);assert.equal(rec.state,'inactive');assert.equal(transcribe.hidden,true);assert.equal(released,2);
   navigator.mediaDevices.getUserMedia=async()=>{throw Object.assign(Error('denied'),{name:'NotAllowedError'})};
   click('mic');await wait();assert.match(status.textContent,/access was denied/);assert.equal(calls.length,1);assert.equal(mic.disabled,false);

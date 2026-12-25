@@ -180,3 +180,15 @@ for the existing reviewable draft flow. Free-plan AI usage is shared with chat;
 if the binding, quota, network or microphone is unavailable, use the
 existing browser voice recognition or phone keyboard dictation. Test on a
 physical iPhone and Android device with actual microphone permission and live AI.
+
+### v2.12.3 voice-controlled Arc Buddy
+Voice commands are the first quick-help choice. After short speech transcription
+(or typed/keyboard-dictated text), the local parser immediately prepares an
+editable action. Supported commands include new routine reminders (time in India,
+repeat and date), habit creation/check-off, goal creation/step completion, new
+income/expense entries, current-month budget, mood check-in and focus timer
+setup. Exact unique record names can be preselected; otherwise the user chooses.
+No command automatically writes, deletes, starts a timer, or posts a photo.
+Unrecognised commands can open AI chat with an unsent question, retaining the
+existing consent boundary. Voice drafts do not require an additional model call.
+No new API, auth, migration, storage, or paid dependency is introduced.

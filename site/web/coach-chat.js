@@ -6,12 +6,12 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let dlg=null,turns=[],pending=null,serial=0,consented=false,config={focus:()=> 'mix',progress:()=>null,action:()=>{},updates:()=>{}};
 // Topics are deterministic local help, not model output. No network, account read or write.
 export const COACH_TOPICS=Object.freeze([
+ {key:'voice',label:'topicVoice',icon:'Mic'},
  {key:'stuck',label:'topicStuck',icon:'HandHeart',answer:'answerStuck',refs:['start-small','rescue'],action:{type:'guide'}},
  {key:'plan',label:'topicPlan',icon:'CalendarDays',answer:'answerPlan',refs:['planning','routine'],action:{type:'routine'}},
  {key:'habits',label:'topicHabits',icon:'Sprout',answer:'answerHabits',refs:['habits'],action:{type:'habits'}},
  {key:'focus',label:'topicFocus',icon:'AlarmClock',answer:'answerFocus',refs:['focus'],action:{type:'focus',minutes:5}},
  {key:'app',label:'topicApp',icon:'CircleHelp',answer:'answerApp',refs:['win','calendar','crew']},
- {key:'voice',label:'topicVoice',icon:'Mic'}
 ].map(Object.freeze));
 export function coachQuickHelp(key){
  const topic=COACH_TOPICS.find(t=>t.key===key);
@@ -98,7 +98,7 @@ async function send(form){
  if(turns.length>12)turns=turns.slice(-12);
  paint();
 }
-export function openCoachChat(){
+export function openCoachChat(initialMessage=''){
  if(!pageMatches()){location.reload();return}
  if(!dlg){
   dlg=document.createElement('dialog');dlg.className='daily-dialog ui-sheet coach-dialog';dlg.id='coach-dialog';dlg.setAttribute('aria-labelledby','coach-title');document.body.append(dlg);
@@ -117,6 +117,7 @@ export function openCoachChat(){
  dlg.innerHTML='<header class="daily-dialog-header coach-head"><span class="arc-buddy" aria-hidden="true"><span class="arc-buddy-antenna"></span><span class="arc-buddy-face"><i></i><i></i><b></b></span></span><div><h2 id="coach-title">'+esc(tr('title'))+'</h2><small>'+esc(tr('subtitle'))+'</small></div><button type="button" class="iconbtn" data-coach="close" autofocus aria-label="'+esc(tr('close'))+'">'+icon('X')+'</button></header><div class="coach-tools" data-coach-tools hidden><button type="button" class="ui-button ui-text" data-coach="updates">'+icon('Mic')+esc(tr('quickUpdates'))+'</button><button type="button" class="ui-button ui-text" data-coach="clear">'+esc(tr('newChat'))+'</button></div><div data-coach-history class="coach-history" role="log" aria-live="polite" aria-label="'+esc(tr('conversation'))+'"></div>'+
  '<form data-coach-form class="coach-composer"><div class="coach-input-row"><label class="coach-sr-only" for="coach-message">'+esc(tr('message'))+'</label><textarea id="coach-message" name="message" rows="1" maxlength="'+COACH_MAX_MESSAGE+'" required placeholder="'+esc(tr('askAnything'))+'"></textarea><button data-coach-send class="ui-button ui-primary" type="submit" aria-label="'+esc(tr('send'))+'" title="'+esc(tr('send'))+'">'+icon('ArrowRight')+'</button></div><details data-coach-privacy class="coach-privacy"><summary>'+icon('ShieldCheck')+'<span>'+esc(tr('privacyTitle'))+'</span></summary><p class="coach-note">'+esc(tr('privacyShort'))+' '+esc(tr('privacy'))+' <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noopener noreferrer">'+esc(tr('providerPrivacy'))+'</a></p><label class="coach-consent"><input type="checkbox" name="focus"><span>'+esc(tr('shareFocus'))+'</span></label><div data-coach-approval hidden class="coach-approval"><p>'+esc(tr('consentPrompt'))+'</p><div><button type="button" class="ui-button ui-primary" data-coach="agree">'+esc(tr('agreeSend'))+'</button><button type="button" class="ui-button ui-secondary" data-coach="decline">'+esc(tr('notNow'))+'</button></div></div></details><p data-coach-status role="status" class="coach-status"></p></form>';
  paint();if(!dlg.open)dlg.showModal();
+ if(initialMessage){const input=dlg.querySelector('[name=message]');input.value=String(initialMessage).slice(0,COACH_MAX_MESSAGE);input.focus()}
 }
 if(typeof document!=='undefined'){
  document.addEventListener('click',ev=>{

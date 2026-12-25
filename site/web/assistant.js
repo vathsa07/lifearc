@@ -12,7 +12,7 @@ export function assistantCard(){return '<button type="button" class="assistant-l
 export function assistantLauncher(){return '<button type="button" class="coach-fab" data-assistant="open" aria-haspopup="dialog" aria-label="'+escape(t('coach.launch'))+'" title="'+escape(t('coach.launch'))+'">'+mascot()+'<span class="coach-fab-label">'+escape(t('coach.shortName'))+'</span></button>'}
 export function openAssistantUpdates(){open()}
 export function closeAssistantUpdates(){close()}
-const examples=['assistant.exampleExpense','assistant.exampleMood','assistant.exampleHabit','assistant.exampleGoal'];
+const examples=['assistant.exampleRoutine','assistant.exampleExpense','assistant.exampleHabit','assistant.exampleFocus','assistant.exampleBudget','assistant.exampleHabitCheck','assistant.exampleGoal','assistant.exampleIncome','assistant.exampleMood'];
 const speech=()=>globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition;
 const audioContext=()=>globalThis.AudioContext||globalThis.webkitAudioContext;
 const canCapture=()=>!!(globalThis.navigator?.mediaDevices?.getUserMedia&&globalThis.MediaRecorder&&audioContext());
@@ -50,25 +50,27 @@ function open(){
   dlg.addEventListener('close',()=>{if(!dlg.open){stop();draft=null;dlg.innerHTML=''}})
  }
  stop();draft=null;
- dlg.innerHTML='<div class="assistant-head">'+mascot(true)+'<div><h2>'+tr('title')+'</h2><small>'+tr('subtitle')+'</small></div><button type="button" class="iconbtn" data-assistant="close" autofocus aria-label="'+t('common.close')+'">'+icon('X')+'</button></div><form class="assistant-form"><label class="field">'+tr('updateLabel')+'<textarea name="update" rows="3" maxlength="420" placeholder="'+escape(tr('exampleExpense'))+'"></textarea></label><div class="assistant-buttons"><button type="button" class="secondary assistant-record" data-assistant="mic" aria-pressed="false">'+icon('Mic')+'<span>'+tr('recordVoice')+'</span></button><button data-assistant-prepare class="primary" type="submit">'+tr('prepare')+'</button></div><div class="assistant-transcribe-actions"><button type="button" class="primary" data-assistant="transcribe" hidden>'+icon('ArrowRight')+tr('transcribe')+'</button><button type="button" class="secondary" data-assistant="discard" hidden>'+tr('discardVoice')+'</button></div></form><p class="assistant-status" role="status" aria-live="polite"></p><p class="assistant-privacy">'+tr(canCapture()?'recordPrivacy':speech()?'voicePrivacy':'voiceUnsupported')+' <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noopener noreferrer">'+t('coach.providerPrivacy')+'</a></p><button type="button" class="plain assistant-browser" data-assistant="browser" hidden>'+tr('browserVoice')+'</button><p class="assistant-browser-note assistant-privacy">'+tr('browserPrivacy')+'</p><p class="assistant-privacy">'+tr('keyboardVoice')+'</p><div class="assistant-preview" hidden></div><div class="assistant-examples"><strong>'+tr('try')+'</strong>'+examples.map((key,i)=>'<button class="secondary" type="button" data-assistant="example" data-index="'+i+'">'+escape(t(key))+'</button>').join('')+'</div>';
+ dlg.innerHTML='<div class="assistant-head">'+mascot(true)+'<div><h2>'+tr('title')+'</h2><small>'+tr('subtitle')+'</small></div><button type="button" class="iconbtn" data-assistant="close" autofocus aria-label="'+t('common.close')+'">'+icon('X')+'</button></div><form class="assistant-form"><label class="field">'+tr('updateLabel')+'<textarea name="update" rows="3" maxlength="420" placeholder="'+escape(tr('exampleExpense'))+'"></textarea></label><div class="assistant-buttons"><button type="button" class="secondary assistant-record" data-assistant="mic" aria-pressed="false">'+icon('Mic')+'<span>'+tr('recordVoice')+'</span></button><button data-assistant-prepare class="primary" type="submit">'+tr('prepare')+'</button></div><div class="assistant-transcribe-actions"><button type="button" class="primary" data-assistant="transcribe" hidden>'+icon('ArrowRight')+tr('transcribe')+'</button><button type="button" class="secondary" data-assistant="discard" hidden>'+tr('discardVoice')+'</button></div></form><p class="assistant-status" role="status" aria-live="polite"></p><div class="assistant-preview" hidden></div><p class="assistant-privacy">'+tr(canCapture()?'recordPrivacy':speech()?'voicePrivacy':'voiceUnsupported')+' <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noopener noreferrer">'+t('coach.providerPrivacy')+'</a></p><button type="button" class="plain assistant-browser" data-assistant="browser" hidden>'+tr('browserVoice')+'</button><p class="assistant-browser-note assistant-privacy">'+tr('browserPrivacy')+'</p><p class="assistant-privacy">'+tr('keyboardVoice')+'</p><button type="button" class="plain" data-assistant="ask">'+tr('askBuddy')+'</button><div class="assistant-examples"><strong>'+tr('try')+'</strong>'+examples.slice(0,5).map((key,i)=>'<button class="secondary" type="button" data-assistant="example" data-index="'+i+'">'+escape(t(key))+'</button>').join('')+'<details><summary>'+tr('moreExamples')+'</summary>'+examples.slice(5).map((key,i)=>'<button class="secondary" type="button" data-assistant="example" data-index="'+(i+5)+'">'+escape(t(key))+'</button>').join('')+'</details></div>';
  if(!dlg.open)dlg.showModal();paintVoice();
  dlg.querySelector('form').addEventListener('submit',ev=>{ev.preventDefault();ev.stopPropagation();prepare()});
  dlg.querySelector('textarea').addEventListener('input',()=>{draft=null;dlg.querySelector('.assistant-preview').hidden=true;if(phase==='idle')status('')});
 }
 function prepare(){
  if(!dlg?.open||!pageMatches())return;
- stop();
+ stop();renderDraft();
+}
+function renderDraft(){
  const value=dlg.querySelector('textarea').value;draft=parseAssistant(value);
  const root=dlg.querySelector('.assistant-preview');root.hidden=!draft;
  if(!draft){status('notUnderstood');return}
  status('');
- const labels={expense:'assistant.expense',income:'assistant.income',checkin:'assistant.checkin',habit:'assistant.habit',goal:'assistant.goal',win:'assistant.win',habits:'assistant.openHabits',goals:'assistant.openGoals',money:'assistant.openMoney'};
- const detail=draft.amount?'₹'+escape(draft.amount)+(draft.category?' · '+escape(draft.category):''):draft.name?escape(draft.name):draft.type==='checkin'?escape(draft.note):'';
- root.innerHTML='<strong>'+t(labels[draft.type])+'</strong>'+(detail?'<p>'+detail+'</p>':'')+'<p>'+tr('reviewHelp')+'</p><button type="button" class="primary" data-assistant="review">'+tr('review')+'</button>';
+ const labels={expense:'expense',income:'income',checkin:'checkin',habit:'habit',goal:'goal',win:'win',habits:'openHabits',goals:'openGoals',money:'openMoney',budget:'budgetDraft',focus:'focusDraft',routine:'openRoutine','routine-add':'routineDraft','habit-check':'habitCheck','routine-check':'routineCheck','goal-step':'goalStep'};
+ const detail=[draft.amount?'₹'+Number(draft.amount).toLocaleString('en-IN',{maximumFractionDigits:2}):'',draft.amount&&draft.category?draft.category:'',draft.name||'',draft.time||'',draft.schedule?t('routine.'+draft.schedule):'',draft.minutes?tr('timerMinutes',{count:draft.minutes}):'',draft.type==='checkin'?draft.note:''].filter(Boolean).map(escape).join(' · ');
+ root.innerHTML='<strong>'+tr(labels[draft.type])+'</strong>'+(detail?'<p>'+detail+'</p>':'')+'<p>'+tr('reviewHelp')+'</p><button type="button" class="primary" data-assistant="review">'+tr('review')+'</button>';
 }
 function transcript(value){
  const text=String(value||'').trim().slice(0,420);if(!text){status('voiceNoSpeech');return}
- dlg.querySelector('textarea').value=text;draft=null;dlg.querySelector('.assistant-preview').hidden=true;status('transcribed')
+ dlg.querySelector('textarea').value=text;renderDraft();if(draft)status('transcribed')
 }
 function micError(err){
  const name=err?.name||err;
@@ -155,6 +157,7 @@ if(typeof document!=='undefined'){
   else if(action==='transcribe')transcribeRecording();
   else if(action==='discard'){stop();status('recordDiscarded')}
   else if(action==='example'){const key=examples[Number(b.dataset.index)];if(!key)return;dlg.querySelector('textarea').value=t(key);prepare()}
+  else if(action==='ask'){const question=dlg.querySelector('textarea').value.trim();close();openCoachChat(question)}
   else if(action==='review'&&draft){const command=draft;close();openDraft(command)}
  });
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&dlg?.open&&['recording','browser'].includes(phase)){stop();status('recordDiscarded')}});

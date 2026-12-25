@@ -475,9 +475,10 @@ document.addEventListener('cancel',ev=>{
 },true);
 async function reviewAssistantDraft(draft){
  if(draft.type==='win'){setTab('today');document.querySelector('[data-arc-action="capture"]')?.click();return}
+ if(draft.type==='focus'){openRoutineFocus(draft.name||tr('coach.focusDraft'),draft.minutes);return}
  const feature=assistantFeature(draft.type);if(!feature)return;
  // An intentional request to review a specific private tool enables that tool.
- if(!featureEnabled(feature)&&!enablePrivateTool(feature)){toast(tr('assistant.reviewUnavailable'));return}
+ if(feature!=='routine'&&!featureEnabled(feature)&&!enablePrivateTool(feature)){toast(tr('assistant.reviewUnavailable'));return}
  lifeSelect(feature==='mood'?'checkin':feature);setTab('plan');
  if(!await lifeAssistantDraft(draft))toast(tr('assistant.reviewUnavailable'));
 }

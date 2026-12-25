@@ -69,7 +69,7 @@ test('the corner launcher is mounted once in the signed-in shell and chat assets
  for(const f of ['coach-chat.js','coach-knowledge.js','styles/coach.css'])assert.ok(sw.includes(f));assert.match(html,/styles\/coach\.css/);
 });
 test('quick topics have useful local answers and validated reviewable actions without an AI call',()=>{
- assert.deepEqual(COACH_TOPICS.map(x=>x.key),['stuck','plan','habits','focus','app','voice']);
+ assert.deepEqual(COACH_TOPICS.map(x=>x.key),['voice','stuck','plan','habits','focus','app']);
  for(const [key,type] of [['stuck','guide'],['plan','routine'],['habits','habits'],['focus','focus'],['app',null]]){
   const help=coachQuickHelp(key);
   assert.equal(help.mode,'knowledge');assert.ok(help.reply.length>30);assert.ok(help.sources.length);
@@ -107,8 +107,8 @@ test('corner help interaction: topic, review, custom consent, decline, send, clo
   click('decline');assert.equal(requests.length,0);assert.equal(privacy.open,false);assert.match(message.value,/interview/);
   submit();focus.checked=true;click('agree');await new Promise(resolve=>setImmediate(resolve));
   assert.equal(requests.length,1);assert.equal(requests[0].consent,true);assert.equal(requests[0].focus,'career');assert.equal(requests[0].history.length,2);assert.match(root.innerHTML,/Arc Buddy · AI/);
-  chat.closeCoachChat();chat.openCoachChat();assert.ok(tools.hidden);assert.match(root.innerHTML,/Choose a topic/);assert.equal(focus.checked,false);
-  message.value='Another question';submit();assert.equal(requests.length,1);assert.ok(privacy.open);
+  chat.closeCoachChat();chat.openCoachChat();assert.ok(tools.hidden);assert.match(root.innerHTML,/Speak a command/);assert.equal(focus.checked,false);
+  chat.closeCoachChat();chat.openCoachChat('Another question');assert.equal(message.value,'Another question');assert.equal(requests.length,1);submit();assert.equal(requests.length,1);assert.ok(privacy.open);
   chat.closeCoachChat();
  }finally{
   if(originalDoc===undefined)delete globalThis.document;else globalThis.document=originalDoc;

@@ -3,10 +3,11 @@ import {featureEnabled} from './experience.js';
 import {LIFE_CATEGORIES,LIFE_VISIBILITY,LIFE_EXPENSES,LIFE_INCOMES,lifeDate,lifeWeek,lifeStreak,lifePlanDefault,lifeMoneyDefault,lifePlanChange,lifeMoneyChange,lifeBudget,lifeINR} from './life-rules.js';
 import {LIFE_COPY as C} from './life-copy.js';
 import {arcDay} from './arc-rules.js';
-import {routineTasks,routineDue,routineClock,routineAlertTime,routineToday} from './life-rules.js';
+import {routineTasks,routineDue,routineClock,routineAlertTime,routineToday,routineScheduled} from './life-rules.js';
 import {routineEntry,routinePage,routineForm,routineEditActions,routineCalendar} from './routine-ui.js';
 import {playReminderSound} from './phone-reminders.js';
 import {openRoutineFocus} from './focus-session.js';
+import {assistantMatch} from './assistant-rules.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY="lifearc.arc2.life.";
 let kind='week',mode='loading',accountKey='',states={},error='',busy=false,loadSeq=0,modal=null,moneyMonth='',formMode='',formId='';
@@ -157,7 +158,7 @@ async function mutate(k,action,b,keep=false){
  }catch(ex){error=ex.message;if(dlg?.open)dlg.querySelector('.life-dialog-status').textContent=ex.message;else paint()}
  finally{busy=false;if(modal?.open)modal.querySelectorAll('button').forEach(x=>x.disabled=false)}
 }
-document.addEventListener('submit',ev=>{const f=ev.target,action=f.dataset.lifeForm;if(!action)return;ev.preventDefault();ev.stopPropagation();const fd=new FormData(f),b=Object.fromEntries(fd);if(action==='goal-add')b.steps=String(b.steps).split(/\n/).map(s=>s.trim()).filter(Boolean);if(action==='habit-add')b.target=Number(b.target||1);if(action==='reminder')b.enabled=fd.has('enabled');if(action==='routine-add'||action==='routine-edit')b.reminder=fd.has('reminder'); if(action==='budget')b.month=moneyMonth;if(f.dataset.id)b.id=f.dataset.id;mutate(active(),action,b,action==='reminder')});
+document.addEventListener('submit',ev=>{const f=ev.target,action=f.dataset.lifeForm;if(!action)return;ev.preventDefault();ev.stopPropagation();const fd=new FormData(f),b=Object.fromEntries(fd);if(action==='goal-add')b.steps=String(b.steps).split(/\n/).map(s=>s.trim()).filter(Boolean);if(action==='habit-add')b.target=Number(b.target||1);if(action==='reminder')b.enabled=fd.has('enabled');if(action==='routine-add'||action==='routine-edit')b.reminder=fd.has('reminder'); if(action==='budget')b.month=moneyMonth;if(['habit-check','routine-check','goal-step'].includes(action)){b.done=true;if(action==='goal-step'){const [id,step]=String(b.choice||'').split(':');b.id=id;b.step=Number(step);delete b.choice;}}if(f.dataset.id)b.id=f.dataset.id;mutate(active(),action,b,action==='reminder')});
 document.addEventListener('change',ev=>{const x=ev.target;if(x.matches('[data-routine-schedule]'))x.closest('form').querySelector('[data-routine-date]').hidden=x.value!=='once';if(x.matches('[data-life-frequency]'))x.closest('form').querySelector('[data-life-weekly]').hidden=x.value!=='weekly';if(x.matches('[data-life-type]'))x.closest('form').querySelector('[name=category]').innerHTML=(x.value==='income'?LIFE_INCOMES:LIFE_EXPENSES).map(c=>opt(c,c)).join('');if(x.hasAttribute('data-life-step'))mutate('plan','goal-step',{id:x.dataset.id,step:Number(x.dataset.step),done:x.checked})});
 document.addEventListener('click',ev=>{const b=ev.target.closest('button[data-life]');if(!b||b.disabled||busy)return;const a=b.dataset.life,id=b.dataset.id,v=b.dataset.value;
  if(a==='tab'){if(v!=='week'&&!C.tabs[v])return;kind=v;error='';loadSeq++;paint();refreshLife()}
@@ -182,11 +183,11 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('button[data-li
 // Arc buddy only opens and pre-fills the normal, reviewable private form.
 // It never invokes mutate() or creates a record itself.
 export async function lifeAssistantDraft(draft){
- const expected=({expense:'money',income:'money',money:'money',habit:'habits',habits:'habits',goal:'goals',goals:'goals',checkin:'checkin'})[draft.type];
+ const expected=({expense:'money',income:'money',money:'money',budget:'money',habit:'habits',habits:'habits','habit-check':'habits',goal:'goals',goals:'goals','goal-step':'goals',checkin:'checkin',routine:'routine','routine-add':'routine','routine-check':'routine'})[draft.type];
  if(!expected||kind!==expected)return false;
  await refreshLife();
  if(kind!==expected||!document.querySelector('#life-body')||!['account','device'].includes(mode)||!states[active()])return false;
- if(['habits','goals','money'].includes(draft.type))return true;
+ if(['habits','goals','money','routine'].includes(draft.type))return true;
  let f;
  if(draft.type==='expense'||draft.type==='income'){
   transaction();f=modal.querySelector('form');
@@ -194,15 +195,34 @@ export async function lifeAssistantDraft(draft){
   if(draft.amount)f.elements.amount.value=draft.amount;
   if([...f.elements.category.options].some(o=>o.value===draft.category))f.elements.category.value=draft.category;
   f.elements.note.value=draft.note||'';
+  if(draft.dayOffset===-1)f.elements.day.value=lifeDate(today(),-1);
+ }else if(draft.type==='budget'){
+  moneyMonth=today().slice(0,7);paint();budget();f=modal.querySelector('form');
+  f.elements.amount.value=draft.amount||'';f.elements.amount.required=true;
+  f.querySelector('small').textContent=tr('assistant.budgetHelp');
+ }else if(draft.type==='routine-add'){
+  editRoutine();f=modal.querySelector('form');f.elements.name.value=draft.name||'';
+  f.elements.time.value=draft.time||'';
+  f.elements.schedule.value=draft.schedule;f.elements.schedule.dispatchEvent(new Event('change',{bubbles:true}));
+  f.elements.day.value=lifeDate(today(),draft.dayOffset||0);f.elements.reminder.checked=draft.reminder===true;
+ }else if(['habit-check','routine-check','goal-step'].includes(draft.type)){
+  const plan=state('plan');
+  const items=draft.type==='habit-check'?plan.habits.filter(h=>!h.marks.includes(today())):draft.type==='routine-check'?routineTasks(plan).filter(task=>routineScheduled(task,today())&&!task.marks.includes(today())):plan.goals.flatMap(g=>g.steps.flatMap((step,i)=>step.done?[]:[{id:g.id+':'+i,name:step.text,label:g.name+' · '+step.text}]));
+  if(!items.length){document.dispatchEvent(new CustomEvent('life-toast',{detail:tr('assistant.noPending')}));return true}
+  const selected=assistantMatch(items,draft.name);
+  dialog(tr('assistant.confirmComplete'),form(draft.type,'<label class="field">'+tr('assistant.chooseRecord')+'<select name="'+(draft.type==='goal-step'?'choice':'id')+'" required>'+opt('',tr('assistant.chooseRecord'),!selected)+items.map(item=>opt(item.id,item.label||item.name,item.id===selected)).join('')+'</select></label><p class="life-meta">'+tr('assistant.completionHelp')+'</p>'));
+  f=modal.querySelector('form');
  }else if(draft.type==='habit'){
   addHabit();f=modal.querySelector('form');
   f.elements.name.value=draft.name||'';
   if(LIFE_CATEGORIES.includes(draft.category))f.elements.category.value=draft.category;
   f.elements.frequency.value=draft.frequency==='weekly'?'weekly':'daily';
   f.elements.frequency.dispatchEvent(new Event('change',{bubbles:true}));
+  if(draft.target)f.elements.target.value=String(draft.target);
  }else if(draft.type==='goal'){
   addGoal();f=modal.querySelector('form');f.elements.name.value=draft.name||'';
   if(LIFE_CATEGORIES.includes(draft.category))f.elements.category.value=draft.category;
+  if(Number.isInteger(draft.dayOffset))f.elements.deadline.value=lifeDate(today(),draft.dayOffset);
  }else if(draft.type==='checkin'){
   f=document.querySelector('[data-life-form=checkin]');if(!f)return false;
   if(draft.mood){const radio=[...f.querySelectorAll('[name=mood]')].find(n=>n.value===draft.mood);if(radio)radio.checked=true}

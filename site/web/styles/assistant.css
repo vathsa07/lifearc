@@ -42,3 +42,7 @@
 .assistant-examples button{white-space:normal;overflow-wrap:break-word}
 
 .assistant-browser[hidden]+.assistant-browser-note{display:none}
+
+.assistant-examples details summary{padding:var(--s12) 0;cursor:pointer;min-height:var(--tap)}
+.assistant-examples details button{display:block;width:100%;margin-top:var(--s8)}
+[data-assistant=ask]{min-height:var(--tap);color:var(--accent)}
